@@ -84,15 +84,47 @@ function extractPortFromUrl(urlStr) {
   }
 }
 
+function accountGroupKey(hub) {
+  const email = String(hub?.email || '').trim().toLowerCase();
+  if (email) return `email:${email}`;
+  const masked = String(hub?.emailMasked || maskEmail(hub?.email) || '').trim().toLowerCase();
+  if (masked) return `masked:${masked}|${String(hub?.tierName || '').trim().toLowerCase()}`;
+  return `hub:${String(hub?.hubId || '')}`;
+}
+
 function formatAvailableAccounts(activeHubId) {
-  return probedHubsCache.map((h) => ({
-    hub_id: h.hubId,
-    email_masked: h.emailMasked || maskEmail(h.email),
-    tier_name: h.tierName || '',
-    source: h.source || '',
-    workspace_names: h.workspaceNames || [],
-    active: Boolean(activeHubId && h.hubId === activeHubId),
-  }));
+  const groups = new Map();
+  for (const h of probedHubsCache) {
+    const key = accountGroupKey(h);
+    const isThisActive = Boolean(activeHubId && h.hubId === activeHubId);
+    const masked = h.emailMasked || maskEmail(h.email);
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        hub_id: h.hubId,
+        email_masked: masked,
+        tier_name: h.tierName || '',
+        source: h.source || '',
+        workspace_names: [...new Set(h.workspaceNames || [])].slice(0, 5),
+        window_count: 1,
+        active: isThisActive,
+      });
+      continue;
+    }
+    existing.window_count += 1;
+    for (const ws of h.workspaceNames || []) {
+      if (ws && !existing.workspace_names.includes(ws) && existing.workspace_names.length < 5) {
+        existing.workspace_names.push(ws);
+      }
+    }
+    if (!existing.tier_name && h.tierName) existing.tier_name = h.tierName;
+    if (isThisActive) {
+      existing.hub_id = h.hubId;
+      existing.source = h.source || existing.source;
+      existing.active = true;
+    }
+  }
+  return [...groups.values()];
 }
 
 function isPidAlive(pid) {
@@ -385,7 +417,16 @@ function chooseBestHub(probed, options = {}) {
     ? options.workspaceUris.map(normalizeWsUri).filter(Boolean)
     : [];
 
+  const matchesTargetWs = (h) =>
+    normTargetWs.length > 0 &&
+    h.workspaces.some((hw) => normTargetWs.some((tw) => hw === tw || hw.startsWith(`${tw}/`) || tw.startsWith(`${hw}/`)));
+
   if (selectedHubId && selectedHubId !== 'auto') {
+    if (selectedEmail) {
+      const accountHubs = probed.filter((h) => h.email && h.email.toLowerCase() === selectedEmail);
+      const wsAccountMatch = accountHubs.find(matchesTargetWs);
+      if (wsAccountMatch) return wsAccountMatch;
+    }
     const byId = probed.find((h) => h.hubId === selectedHubId);
     if (byId) return byId;
     if (selectedEmail) {
@@ -396,9 +437,7 @@ function chooseBestHub(probed, options = {}) {
 
   // Auto selection: match active workspace URI first (vital when Antigravity IDE & 2.0 run side by side)
   if (normTargetWs.length > 0) {
-    const wsMatch = probed.find((h) =>
-      h.workspaces.some((hw) => normTargetWs.some((tw) => hw === tw || hw.startsWith(`${tw}/`) || tw.startsWith(`${hw}/`)))
-    );
+    const wsMatch = probed.find(matchesTargetWs);
     if (wsMatch) return wsMatch;
   }
 

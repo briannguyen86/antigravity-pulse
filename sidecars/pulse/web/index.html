@@ -1392,8 +1392,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     accountChanged: 'Đã đổi tài khoản, tự nạp lại dữ liệu',
     quotaRefreshed: 'Đã cập nhật quota mới nhất',
     quotaUpdatedAt: 'Cập nhật lúc',
-    switchAccount: 'Đổi tài khoản / Hub đang chạy',
-    autoHub: 'Tự động theo cửa sổ',
+    switchAccount: 'Đổi tài khoản',
+    autoHub: 'Tự động theo tài khoản',
     switchedTo: 'Đã chuyển sang',
     quota5h: 'Giới hạn 5 giờ',
     quotaWeekly: 'Giới hạn tuần',
@@ -1583,8 +1583,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     accountChanged: 'Account changed, data reloaded automatically',
     quotaRefreshed: 'Quota refreshed',
     quotaUpdatedAt: 'Updated at',
-    switchAccount: 'Switch Active Account / Hub',
-    autoHub: 'Auto (Current Window)',
+    switchAccount: 'Switch Account',
+    autoHub: 'Auto (By Account)',
     switchedTo: 'Switched to',
     quota5h: '5-Hour Limit',
     quotaWeekly: 'Weekly Limit',
@@ -1774,8 +1774,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     accountChanged: '检测到账号切换，已自动重载数据',
     quotaRefreshed: '配额已更新',
     quotaUpdatedAt: '更新于',
-    switchAccount: '切换活动账号 / Hub',
-    autoHub: '自动匹配当前窗口',
+    switchAccount: '切换账号',
+    autoHub: '自动按账号',
     switchedTo: '已切换至',
     quota5h: '5 小时限额',
     quotaWeekly: '每周限额',
@@ -1965,8 +1965,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     accountChanged: 'アカウント変更を検知し、自動再読み込みしました',
     quotaRefreshed: 'クォータを更新しました',
     quotaUpdatedAt: '更新時刻',
-    switchAccount: 'アクティブアカウント / Hub 切替',
-    autoHub: 'ウィンドウ自動追従',
+    switchAccount: 'アカウント切替',
+    autoHub: 'アカウント自動選択',
     switchedTo: '切り替え先',
     quota5h: '5時間制限',
     quotaWeekly: '週間制限',
@@ -2156,8 +2156,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     accountChanged: '계정 변경 감지됨, 데이터를 자동으로 다시 불러왔습니다',
     quotaRefreshed: '할당량 업데이트됨',
     quotaUpdatedAt: '업데이트 시각',
-    switchAccount: '활성 계정 / Hub 전환',
-    autoHub: '창에 따라 자동 선택',
+    switchAccount: '계정 전환',
+    autoHub: '계정 자동 선택',
     switchedTo: '전환 완료',
     quota5h: '5시간 한도',
     quotaWeekly: '주간 한도',
@@ -2347,8 +2347,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     accountChanged: 'Cuenta cambiada, datos recargados automáticamente',
     quotaRefreshed: 'Cuota actualizada',
     quotaUpdatedAt: 'Actualizado a las',
-    switchAccount: 'Cambiar cuenta / Hub activo',
-    autoHub: 'Automático según ventana',
+    switchAccount: 'Cambiar cuenta',
+    autoHub: 'Automático por cuenta',
     switchedTo: 'Cambiado a',
     quota5h: 'Límite 5 horas',
     quotaWeekly: 'Límite semanal',
@@ -3513,16 +3513,23 @@ function renderQuotaTab() {
   const fetchedMs = q.fetched_at ? Date.parse(q.fetched_at) : NaN;
   const updatedStr = Number.isFinite(fetchedMs) ? new Date(fetchedMs).toLocaleTimeString([], { hour12: false }) : '—';
   const availAccounts = Array.isArray(q.available_accounts) ? q.available_accounts : [];
-  const hasMultipleHubs = availAccounts.length > 1 || Boolean(state.settings?.selectedHubId);
-  const switcherHtml = hasMultipleHubs ? `
+  const maskedCounts = new Map();
+  for (const acc of availAccounts) {
+    if (acc.email_masked) maskedCounts.set(acc.email_masked, (maskedCounts.get(acc.email_masked) || 0) + 1);
+  }
+  const hasAccountOverride = Boolean(state.settings?.selectedHubId || state.settings?.selectedAccountEmail);
+  const hasMultipleAccounts = availAccounts.length > 1 || hasAccountOverride;
+  const switcherHtml = hasMultipleAccounts ? `
     <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
       <div class="dim" style="font-size:11px;font-weight:600;margin-bottom:5px">${esc(tr.switchAccount)}</div>
       <div class="hub-switcher" style="margin-top:0;padding-top:0;border-top:none">
-        <button type="button" class="hub-pill" data-select-hub="auto" aria-pressed="${!state.settings?.selectedHubId}" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(tr.autoHub)}</button>
+        <button type="button" class="hub-pill" data-select-hub="auto" aria-pressed="${!hasAccountOverride}" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(tr.autoHub)}</button>
         ${availAccounts.map((acc) => {
-          const wsHint = acc.workspace_names?.length ? ` · ${acc.workspace_names[0]}` : '';
-          const lbl = `${acc.email_masked || acc.hub_id}${acc.tier_name ? ` (${acc.tier_name})` : ''}${wsHint}`;
-          return `<button type="button" class="hub-pill" data-select-hub="${esc(acc.hub_id)}" aria-pressed="${Boolean(acc.active)}" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(lbl)}</button>`;
+          const isDupMask = acc.email_masked && (maskedCounts.get(acc.email_masked) || 0) > 1;
+          const wsFallback = (!acc.email_masked || isDupMask) && acc.workspace_names?.length ? ` · ${acc.workspace_names[0]}` : '';
+          const lbl = `${acc.email_masked || acc.hub_id}${acc.tier_name ? ` (${acc.tier_name})` : ''}${wsFallback}`;
+          const wsTitle = acc.workspace_names?.length ? acc.workspace_names.join(', ') : '';
+          return `<button type="button" class="hub-pill" data-select-hub="${esc(acc.hub_id)}" aria-pressed="${Boolean(acc.active)}"${wsTitle ? ` title="${esc(wsTitle)}"` : ''} ${state.quotaRefreshing ? 'disabled' : ''}>${esc(lbl)}</button>`;
         }).join('')}
       </div>
     </div>
@@ -4153,7 +4160,7 @@ async function loadQuota(forceRefresh = false, manual = false) {
       is_stale: data.is_stale,
       active_hub_id: data.active_hub_id,
       account: data.account,
-      available_accounts: (data.available_accounts || []).map((a) => [a.hub_id, a.active, a.email_masked]),
+      available_accounts: (data.available_accounts || []).map((a) => [a.hub_id, a.active, a.email_masked, a.window_count || 1]),
       pools: (data.pools || []).map((p) => ({
         k: p.pool_key,
         r: p.tightest_remaining_pct,
@@ -4191,7 +4198,11 @@ async function selectQuotaHub(hubId) {
     const data = await apiPost('/api/quota/select', { hubId: hubId || 'auto' });
     if (data?.error) throw new Error(String(data.error));
     resetAccountScopedState();
-    state.settings = { ...state.settings, selectedHubId: hubId === 'auto' ? '' : (data.active_hub_id || hubId) };
+    state.settings = {
+      ...state.settings,
+      selectedHubId: hubId === 'auto' ? '' : (data.active_hub_id || hubId),
+      ...(hubId === 'auto' ? { selectedAccountEmail: '' } : {}),
+    };
     state.quotaReport = data;
     state.identityKey = null; // re-learn identity on next poll without triggering a second reload
     renderChrome();

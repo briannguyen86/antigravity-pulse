@@ -197,3 +197,140 @@ test('multi-hub discovery matches IDE workspace, switches accounts on POST /api/
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('multi-window hubs sharing the same account collapse into one entry and survive window close', async () => {
+  resetLsClientCacheForTest();
+  const root = mkdtempSync(join(tmpdir(), 'pulse-sameacc-'));
+  const paths = getRuntimePaths({ ANTIGRAVITY_GEMINI_DIR: root });
+  const daemonDir = join(paths.antigravityDir, 'daemon');
+  mkdirSync(daemonDir, { recursive: true });
+
+  const hubA1 = await startMockLsHub({
+    email: 'same@example.com',
+    tierName: 'Google AI Pro',
+    remainingFraction: 0.91,
+    workspaceUri: 'file:///c:/workspace/ws-one',
+    expectedToken: 'TOK_1',
+  });
+  const hubA2 = await startMockLsHub({
+    email: 'same@example.com',
+    tierName: 'Google AI Pro',
+    remainingFraction: 0.91,
+    workspaceUri: 'file:///c:/workspace/ws-two',
+    expectedToken: 'TOK_2',
+  });
+  const hubB = await startMockLsHub({
+    email: 'other@example.com',
+    tierName: 'Google AI Pro',
+    remainingFraction: 0.44,
+    workspaceUri: 'file:///c:/workspace/ws-three',
+    expectedToken: 'TOK_3',
+  });
+
+  try {
+    writeFileSync(join(daemonDir, `hub_${hubA1.port}.json`), JSON.stringify({ pid: process.pid, httpPort: hubA1.port, csrfToken: 'TOK_1' }));
+    writeFileSync(join(daemonDir, `hub_${hubA2.port}.json`), JSON.stringify({ pid: process.pid, httpPort: hubA2.port, csrfToken: 'TOK_2' }));
+    writeFileSync(join(daemonDir, `hub_${hubB.port}.json`), JSON.stringify({ pid: process.pid, httpPort: hubB.port, csrfToken: 'TOK_3' }));
+
+    const report = buildQuotaReport(await fetchLiveQuotaState({
+      forceRefresh: true,
+      paths,
+      env: {},
+      mode: 'ide-webview',
+      workspaceUris: ['file:///C%3A/workspace/ws-three'],
+    }));
+
+    assert.equal(report.available_accounts.length, 2);
+    const sameAcc = report.available_accounts.find((a) => a.email_masked.startsWith('sa'));
+    assert.ok(sameAcc);
+    assert.equal(sameAcc.window_count, 2);
+    assert.deepEqual(sameAcc.workspace_names.sort(), ['ws-one', 'ws-two']);
+
+    // Pin same@example.com via one of its hubs, then close that window -> falls back to the sibling window of same@example.com
+    const sel = await handleApiRoute('/api/quota/select', 'POST', { hubId: sameAcc.hub_id }, {
+      paths,
+      env: {},
+      mode: 'ide-webview',
+      workspaceUris: ['file:///C%3A/workspace/ws-three'],
+    });
+    assert.equal(sel.status, 200);
+    assert.equal(sel.body.account.email_masked, 'sa**@example.com');
+
+    if (sameAcc.hub_id.endsWith(`:${hubA1.port}`)) await hubA1.stop();
+    else await hubA2.stop();
+
+    const afterClose = await handleApiRoute('/api/quota', 'GET', { refresh: '1' }, {
+      paths,
+      env: {},
+      mode: 'ide-webview',
+      workspaceUris: ['file:///C%3A/workspace/ws-three'],
+    });
+    assert.equal(afterClose.status, 200);
+    assert.equal(afterClose.body.account.email_masked, 'sa**@example.com');
+    assert.equal(afterClose.body.available_accounts.length, 2);
+  } finally {
+    resetLsClientCacheForTest();
+    await hubA1.stop().catch(() => null);
+    await hubA2.stop().catch(() => null);
+    await hubB.stop().catch(() => null);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('available_accounts groups multiple windows signed into the same account into a single clean entry', async () => {
+  resetLsClientCacheForTest();
+  const root = mkdtempSync(join(tmpdir(), 'pulse-dedup-acc-'));
+  const paths = getRuntimePaths({ ANTIGRAVITY_GEMINI_DIR: root });
+  const daemonDir = join(paths.antigravityDir, 'daemon');
+  mkdirSync(daemonDir, { recursive: true });
+
+  const hubA1 = await startMockLsHub({
+    email: 'shared@example.com',
+    tierName: 'Google AI Pro',
+    remainingFraction: 0.9,
+    workspaceUri: 'file:///c:/workspace/01-affiliate-ecosystem',
+    expectedToken: 'tok-a1',
+  });
+  const hubA2 = await startMockLsHub({
+    email: 'shared@example.com',
+    tierName: 'Google AI Pro',
+    remainingFraction: 0.9,
+    workspaceUri: 'file:///c:/workspace/03-reviewhub-local-seo',
+    expectedToken: 'tok-a2',
+  });
+  const hubB = await startMockLsHub({
+    email: 'second@example.com',
+    tierName: 'Google AI Pro',
+    remainingFraction: 0.4,
+    workspaceUri: 'file:///c:/workspace/other-proj',
+    expectedToken: 'tok-b',
+  });
+
+  try {
+    writeFileSync(join(daemonDir, `hub_${hubA1.port}.json`), JSON.stringify({ pid: process.pid, httpPort: hubA1.port, csrfToken: 'tok-a1' }));
+    writeFileSync(join(daemonDir, `hub_${hubA2.port}.json`), JSON.stringify({ pid: process.pid, httpPort: hubA2.port, csrfToken: 'tok-a2' }));
+    writeFileSync(join(daemonDir, `hub_${hubB.port}.json`), JSON.stringify({ pid: process.pid, httpPort: hubB.port, csrfToken: 'tok-b' }));
+
+    const state = await fetchLiveQuotaState({
+      forceRefresh: true,
+      paths,
+      env: {},
+      mode: 'ide-webview',
+      workspaceUris: ['file:///c:/workspace/03-reviewhub-local-seo'],
+    });
+    const report = buildQuotaReport(state);
+    assert.equal(report.available_accounts.length, 2);
+    const shared = report.available_accounts.find((a) => a.email_masked.startsWith('sh'));
+    assert.ok(shared);
+    assert.equal(shared.window_count, 2);
+    assert.equal(shared.active, true);
+    assert.ok(shared.workspace_names.includes('01-affiliate-ecosystem'));
+    assert.ok(shared.workspace_names.includes('03-reviewhub-local-seo'));
+  } finally {
+    resetLsClientCacheForTest();
+    await hubA1.stop().catch(() => null);
+    await hubA2.stop().catch(() => null);
+    await hubB.stop().catch(() => null);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

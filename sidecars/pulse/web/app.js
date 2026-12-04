@@ -1066,16 +1066,23 @@ function renderQuotaTab() {
   const fetchedMs = q.fetched_at ? Date.parse(q.fetched_at) : NaN;
   const updatedStr = Number.isFinite(fetchedMs) ? new Date(fetchedMs).toLocaleTimeString([], { hour12: false }) : '—';
   const availAccounts = Array.isArray(q.available_accounts) ? q.available_accounts : [];
-  const hasMultipleHubs = availAccounts.length > 1 || Boolean(state.settings?.selectedHubId);
-  const switcherHtml = hasMultipleHubs ? `
+  const maskedCounts = new Map();
+  for (const acc of availAccounts) {
+    if (acc.email_masked) maskedCounts.set(acc.email_masked, (maskedCounts.get(acc.email_masked) || 0) + 1);
+  }
+  const hasAccountOverride = Boolean(state.settings?.selectedHubId || state.settings?.selectedAccountEmail);
+  const hasMultipleAccounts = availAccounts.length > 1 || hasAccountOverride;
+  const switcherHtml = hasMultipleAccounts ? `
     <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
       <div class="dim" style="font-size:11px;font-weight:600;margin-bottom:5px">${esc(tr.switchAccount)}</div>
       <div class="hub-switcher" style="margin-top:0;padding-top:0;border-top:none">
-        <button type="button" class="hub-pill" data-select-hub="auto" aria-pressed="${!state.settings?.selectedHubId}" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(tr.autoHub)}</button>
+        <button type="button" class="hub-pill" data-select-hub="auto" aria-pressed="${!hasAccountOverride}" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(tr.autoHub)}</button>
         ${availAccounts.map((acc) => {
-          const wsHint = acc.workspace_names?.length ? ` · ${acc.workspace_names[0]}` : '';
-          const lbl = `${acc.email_masked || acc.hub_id}${acc.tier_name ? ` (${acc.tier_name})` : ''}${wsHint}`;
-          return `<button type="button" class="hub-pill" data-select-hub="${esc(acc.hub_id)}" aria-pressed="${Boolean(acc.active)}" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(lbl)}</button>`;
+          const isDupMask = acc.email_masked && (maskedCounts.get(acc.email_masked) || 0) > 1;
+          const wsFallback = (!acc.email_masked || isDupMask) && acc.workspace_names?.length ? ` · ${acc.workspace_names[0]}` : '';
+          const lbl = `${acc.email_masked || acc.hub_id}${acc.tier_name ? ` (${acc.tier_name})` : ''}${wsFallback}`;
+          const wsTitle = acc.workspace_names?.length ? acc.workspace_names.join(', ') : '';
+          return `<button type="button" class="hub-pill" data-select-hub="${esc(acc.hub_id)}" aria-pressed="${Boolean(acc.active)}"${wsTitle ? ` title="${esc(wsTitle)}"` : ''} ${state.quotaRefreshing ? 'disabled' : ''}>${esc(lbl)}</button>`;
         }).join('')}
       </div>
     </div>
@@ -1706,7 +1713,7 @@ async function loadQuota(forceRefresh = false, manual = false) {
       is_stale: data.is_stale,
       active_hub_id: data.active_hub_id,
       account: data.account,
-      available_accounts: (data.available_accounts || []).map((a) => [a.hub_id, a.active, a.email_masked]),
+      available_accounts: (data.available_accounts || []).map((a) => [a.hub_id, a.active, a.email_masked, a.window_count || 1]),
       pools: (data.pools || []).map((p) => ({
         k: p.pool_key,
         r: p.tightest_remaining_pct,
@@ -1744,7 +1751,11 @@ async function selectQuotaHub(hubId) {
     const data = await apiPost('/api/quota/select', { hubId: hubId || 'auto' });
     if (data?.error) throw new Error(String(data.error));
     resetAccountScopedState();
-    state.settings = { ...state.settings, selectedHubId: hubId === 'auto' ? '' : (data.active_hub_id || hubId) };
+    state.settings = {
+      ...state.settings,
+      selectedHubId: hubId === 'auto' ? '' : (data.active_hub_id || hubId),
+      ...(hubId === 'auto' ? { selectedAccountEmail: '' } : {}),
+    };
     state.quotaReport = data;
     state.identityKey = null; // re-learn identity on next poll without triggering a second reload
     renderChrome();

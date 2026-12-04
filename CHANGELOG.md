@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Pulse** are documented in this file.
 
+## [1.0.1] - 2026-12-04
+
+### Changed
+- **Cleaner Account-Grouped Quota Header**: Grouped running Language Server windows by account (`Auto (By Account)`) and hid the switcher bar whenever all open windows share a single active account (even if a legacy hub pin existed), showing a compact window count (`N cửa sổ` / `N windows`) in the subtitle instead.
+- **Official IDE Account Action (`Tài khoản IDE` / `IDE Account`)**: Added a dedicated button in the Quota header and Sidebar title bar (`antigravityPulse.accountMenu`) that invokes Antigravity IDE's official account commands (`antigravity.statusMenu`, `antigravity.signOut` → `antigravity.signIn`, `workbench.profiles.actions.switchProfile`, `workbench.actions.accounts`) with 6-language QuickPick labels.
+
 ## [1.0.0] - 2026-12-04
 
 ### Added

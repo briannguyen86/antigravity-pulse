@@ -148,6 +148,9 @@ function buildWebviewBridgeScript(nonce) {
     openExternal: function (url) {
       return sendRpc('openExternal', { url: String(url || '') });
     },
+    openIdeAccount: function () {
+      return sendRpc('openIdeAccount', {});
+    },
     agent: {
       startConversation: function (prompt, title) {
         return sendRpc('startConversation', { prompt: String(prompt || ''), title: String(title || '') });
@@ -258,6 +261,162 @@ async function updateStatusBar(context) {
   }
 }
 
+const IDE_ACCOUNT_TEXT = {
+  vi: {
+    placeholder: 'Chọn thao tác Tài khoản chính thức của Antigravity IDE',
+    statusMenu: '$(account) Mở Menu Antigravity chính thức',
+    statusMenuDesc: 'Trạng thái & Tài khoản (antigravity.statusMenu)',
+    switchSignIn: '$(sync) Đăng xuất & Đăng nhập tài khoản khác',
+    switchSignInDesc: 'Luồng đổi tài khoản chính thức (Sign Out → Sign In)',
+    signIn: '$(sign-in) Đăng nhập Antigravity',
+    signInDesc: 'antigravity.signIn',
+    signOut: '$(sign-out) Đăng xuất tài khoản hiện tại',
+    signOutDesc: 'antigravity.signOut',
+    switchProfile: '$(organization) Chuyển Hồ sơ cửa sổ IDE (Profiles)',
+    switchProfileDesc: 'Mỗi hồ sơ giữ phiên làm việc riêng',
+    vscodeAccounts: '$(settings-gear) Quản lý Tài khoản IDE',
+    vscodeAccountsDesc: 'Menu Accounts chuẩn của IDE',
+    unavailable: 'Antigravity Pulse: Không tìm thấy lệnh Account trên phiên bản IDE này.',
+  },
+  en: {
+    placeholder: 'Select official Antigravity IDE Account action',
+    statusMenu: '$(account) Open Official Antigravity Menu',
+    statusMenuDesc: 'Status & Account (antigravity.statusMenu)',
+    switchSignIn: '$(sync) Sign Out & Sign In with Another Account',
+    switchSignInDesc: 'Official account switch flow (Sign Out → Sign In)',
+    signIn: '$(sign-in) Sign In to Antigravity',
+    signInDesc: 'antigravity.signIn',
+    signOut: '$(sign-out) Sign Out Current Account',
+    signOutDesc: 'antigravity.signOut',
+    switchProfile: '$(organization) Switch IDE Profile',
+    switchProfileDesc: 'Manage isolated IDE profiles',
+    vscodeAccounts: '$(settings-gear) Manage IDE Accounts',
+    vscodeAccountsDesc: 'Built-in IDE Accounts menu',
+    unavailable: 'Antigravity Pulse: No official Account command found in this IDE.',
+  },
+  zh: {
+    placeholder: '选择 Antigravity IDE 官方账号操作',
+    statusMenu: '$(account) 打开 Antigravity 官方菜单',
+    statusMenuDesc: '状态与账号 (antigravity.statusMenu)',
+    switchSignIn: '$(sync) 退出并登录其他账号',
+    switchSignInDesc: '官方账号切换流程 (Sign Out → Sign In)',
+    signIn: '$(sign-in) 登录 Antigravity',
+    signInDesc: 'antigravity.signIn',
+    signOut: '$(sign-out) 退出当前账号',
+    signOutDesc: 'antigravity.signOut',
+    switchProfile: '$(organization) 切换 IDE 配置文件 (Profiles)',
+    switchProfileDesc: '管理独立的 IDE 配置文件',
+    vscodeAccounts: '$(settings-gear) 管理 IDE 账号',
+    vscodeAccountsDesc: '内置 IDE 账号菜单',
+    unavailable: 'Antigravity Pulse: 当前 IDE 未找到官方账号命令。',
+  },
+  ja: {
+    placeholder: 'Antigravity IDE 公式アカウント操作を選択',
+    statusMenu: '$(account) Antigravity 公式メニューを開く',
+    statusMenuDesc: 'ステータスとアカウント (antigravity.statusMenu)',
+    switchSignIn: '$(sync) サインアウトして別アカウントでログイン',
+    switchSignInDesc: '公式アカウント切替フロー (Sign Out → Sign In)',
+    signIn: '$(sign-in) Antigravity にサインイン',
+    signInDesc: 'antigravity.signIn',
+    signOut: '$(sign-out) 現在のアカウントからサインアウト',
+    signOutDesc: 'antigravity.signOut',
+    switchProfile: '$(organization) IDE プロファイルを切替',
+    switchProfileDesc: '独立したプロファイルを管理',
+    vscodeAccounts: '$(settings-gear) IDE アカウント管理',
+    vscodeAccountsDesc: '標準アカウントメニュー',
+    unavailable: 'Antigravity Pulse: この IDE で公式アカウントコマンドが見つかりません。',
+  },
+  ko: {
+    placeholder: 'Antigravity IDE 공식 계정 작업 선택',
+    statusMenu: '$(account) Antigravity 공식 메뉴 열기',
+    statusMenuDesc: '상태 및 계정 (antigravity.statusMenu)',
+    switchSignIn: '$(sync) 로그아웃 후 다른 계정으로 로그인',
+    switchSignInDesc: '공식 계정 전환 흐름 (Sign Out → Sign In)',
+    signIn: '$(sign-in) Antigravity 로그인',
+    signInDesc: 'antigravity.signIn',
+    signOut: '$(sign-out) 현재 계정 로그아웃',
+    signOutDesc: 'antigravity.signOut',
+    switchProfile: '$(organization) IDE 프로필 전환',
+    switchProfileDesc: '독립된 IDE 프로필 관리',
+    vscodeAccounts: '$(settings-gear) IDE 계정 관리',
+    vscodeAccountsDesc: '기본 IDE 계정 메뉴',
+    unavailable: 'Antigravity Pulse: 이 IDE에서 공식 계정 명령을 찾을 수 없습니다.',
+  },
+  es: {
+    placeholder: 'Selecciona acción oficial de Cuenta en Antigravity IDE',
+    statusMenu: '$(account) Abrir menú oficial de Antigravity',
+    statusMenuDesc: 'Estado y Cuenta (antigravity.statusMenu)',
+    switchSignIn: '$(sync) Cerrar sesión e iniciar con otra cuenta',
+    switchSignInDesc: 'Flujo oficial de cambio de cuenta (Sign Out → Sign In)',
+    signIn: '$(sign-in) Iniciar sesión en Antigravity',
+    signInDesc: 'antigravity.signIn',
+    signOut: '$(sign-out) Cerrar sesión actual',
+    signOutDesc: 'antigravity.signOut',
+    switchProfile: '$(organization) Cambiar perfil del IDE',
+    switchProfileDesc: 'Gestionar perfiles aislados del IDE',
+    vscodeAccounts: '$(settings-gear) Gestionar cuentas del IDE',
+    vscodeAccountsDesc: 'Menú integrado de cuentas del IDE',
+    unavailable: 'Antigravity Pulse: No se encontró comando oficial de Cuenta en este IDE.',
+  },
+};
+
+async function openIdeAccountMenu(context) {
+  let lang = 'vi';
+  try {
+    const rt = await loadRuntime(context.extensionPath);
+    lang = rt.loadSettings(rt.paths)?.language || 'vi';
+  } catch {
+    // fallback to default language
+  }
+  const T = IDE_ACCOUNT_TEXT[lang] || IDE_ACCOUNT_TEXT.vi;
+  const allCmds = new Set(await vscode.commands.getCommands(true));
+  const items = [];
+
+  if (allCmds.has('antigravity.statusMenu')) {
+    items.push({ label: T.statusMenu, description: T.statusMenuDesc, action: 'cmd', cmd: 'antigravity.statusMenu' });
+  }
+  if (allCmds.has('antigravity.signOut') && allCmds.has('antigravity.signIn')) {
+    items.push({ label: T.switchSignIn, description: T.switchSignInDesc, action: 'relogin' });
+  }
+  if (allCmds.has('antigravity.signIn')) {
+    items.push({ label: T.signIn, description: T.signInDesc, action: 'cmd', cmd: 'antigravity.signIn' });
+  }
+  if (allCmds.has('antigravity.signOut')) {
+    items.push({ label: T.signOut, description: T.signOutDesc, action: 'cmd', cmd: 'antigravity.signOut' });
+  }
+  if (allCmds.has('workbench.profiles.actions.switchProfile')) {
+    items.push({ label: T.switchProfile, description: T.switchProfileDesc, action: 'cmd', cmd: 'workbench.profiles.actions.switchProfile' });
+  }
+  if (allCmds.has('workbench.actions.accounts')) {
+    items.push({ label: T.vscodeAccounts, description: T.vscodeAccountsDesc, action: 'cmd', cmd: 'workbench.actions.accounts' });
+  }
+
+  if (items.length === 0) {
+    void vscode.window.showInformationMessage(T.unavailable);
+    return false;
+  }
+
+  const picked = await vscode.window.showQuickPick(items, { placeHolder: T.placeholder });
+  if (!picked) return false;
+
+  if (picked.action === 'relogin') {
+    await vscode.commands.executeCommand('antigravity.signOut');
+    setTimeout(() => {
+      void vscode.commands.executeCommand('antigravity.signIn').then(undefined, () => {});
+    }, 600);
+  } else if (picked.cmd) {
+    await vscode.commands.executeCommand(picked.cmd);
+  }
+
+  setTimeout(() => {
+    void updateStatusBar(context);
+    for (const wv of activeWebviews) {
+      safePost(wv, { type: 'pulse-refresh' });
+    }
+  }, 2000);
+  return true;
+}
+
 async function handleWebviewMessage(webview, msg, context) {
   if (!msg || typeof msg !== 'object') return;
   const reply = (payload) => {
@@ -359,6 +518,12 @@ async function handleWebviewMessage(webview, msg, context) {
         'Antigravity Pulse: Đã mở phiên mới và copy prompt bàn giao — nhấn Ctrl+V để dán và gửi.'
       );
       reply({ ok: true });
+      return;
+    }
+
+    if (msg.type === 'openIdeAccount') {
+      const opened = await openIdeAccountMenu(context);
+      reply({ ok: true, opened });
       return;
     }
 
@@ -471,6 +636,12 @@ function activate(context) {
       for (const wv of activeWebviews) {
         safePost(wv, { type: 'pulse-refresh' });
       }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('antigravityPulse.accountMenu', () => {
+      void openIdeAccountMenu(context).catch(() => {});
     })
   );
 

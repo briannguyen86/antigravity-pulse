@@ -1395,6 +1395,9 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     switchAccount: 'Đổi tài khoản',
     autoHub: 'Tự động theo tài khoản',
     switchedTo: 'Đã chuyển sang',
+    ideAccountBtn: 'Tài khoản IDE',
+    ideAccountHint: 'Trong Antigravity 2.0 / Trình duyệt: mở menu Tài khoản ở góc dưới bên trái ứng dụng (trong Antigravity IDE nút này mở trực tiếp menu Tài khoản chính thức).',
+    windowsCount: 'cửa sổ',
     quota5h: 'Giới hạn 5 giờ',
     quotaWeekly: 'Giới hạn tuần',
     remaining: 'Còn lại',
@@ -1586,6 +1589,9 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     switchAccount: 'Switch Account',
     autoHub: 'Auto (By Account)',
     switchedTo: 'Switched to',
+    ideAccountBtn: 'IDE Account',
+    ideAccountHint: 'In Antigravity 2.0 / Browser: use the Account menu at the bottom-left of the app (inside Antigravity IDE this button opens the official Account menu directly).',
+    windowsCount: 'windows',
     quota5h: '5-Hour Limit',
     quotaWeekly: 'Weekly Limit',
     remaining: 'Remaining',
@@ -1777,6 +1783,9 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     switchAccount: '切换账号',
     autoHub: '自动按账号',
     switchedTo: '已切换至',
+    ideAccountBtn: 'IDE 账号',
+    ideAccountHint: '在 Antigravity 2.0 / 浏览器中：请点击应用左下角的账号菜单（在 Antigravity IDE 内此按钮会直接打开官方账号菜单）。',
+    windowsCount: '个窗口',
     quota5h: '5 小时限额',
     quotaWeekly: '每周限额',
     remaining: '剩余',
@@ -1968,6 +1977,9 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     switchAccount: 'アカウント切替',
     autoHub: 'アカウント自動選択',
     switchedTo: '切り替え先',
+    ideAccountBtn: 'IDE アカウント',
+    ideAccountHint: 'Antigravity 2.0 / ブラウザではアプリ左下のアカウントメニューをご利用ください（Antigravity IDE 内では公式アカウントメニューを直接開きます）。',
+    windowsCount: 'ウィンドウ',
     quota5h: '5時間制限',
     quotaWeekly: '週間制限',
     remaining: '残り',
@@ -2159,6 +2171,9 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     switchAccount: '계정 전환',
     autoHub: '계정 자동 선택',
     switchedTo: '전환 완료',
+    ideAccountBtn: 'IDE 계정',
+    ideAccountHint: 'Antigravity 2.0 / 브라우저에서는 앱 좌측 하단의 계정 메뉴를 사용하세요 (Antigravity IDE 내에서는 공식 계정 메뉴를 바로 엽니다).',
+    windowsCount: '개 창',
     quota5h: '5시간 한도',
     quotaWeekly: '주간 한도',
     remaining: '남음',
@@ -2350,6 +2365,9 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     switchAccount: 'Cambiar cuenta',
     autoHub: 'Automático por cuenta',
     switchedTo: 'Cambiado a',
+    ideAccountBtn: 'Cuenta IDE',
+    ideAccountHint: 'En Antigravity 2.0 / Navegador: usa el menú de Cuenta abajo a la izquierda (en Antigravity IDE este botón abre directamente el menú oficial de Cuenta).',
+    windowsCount: 'ventanas',
     quota5h: 'Límite 5 horas',
     quotaWeekly: 'Límite semanal',
     remaining: 'Restante',
@@ -3518,8 +3536,13 @@ function renderQuotaTab() {
     if (acc.email_masked) maskedCounts.set(acc.email_masked, (maskedCounts.get(acc.email_masked) || 0) + 1);
   }
   const hasAccountOverride = Boolean(state.settings?.selectedHubId || state.settings?.selectedAccountEmail);
-  const hasMultipleAccounts = availAccounts.length > 1 || hasAccountOverride;
-  const switcherHtml = hasMultipleAccounts ? `
+  const hasUnmatchedOverride = hasAccountOverride && availAccounts.length > 0 && !availAccounts.some((a) => a.active);
+  const showAccountSwitcher = availAccounts.length > 1 || hasUnmatchedOverride;
+  const singleAcc = availAccounts.length === 1 ? availAccounts[0] : null;
+  const singleAccWindows = singleAcc && Number(singleAcc.window_count || 1) > 1
+    ? `<span title="${esc((singleAcc.workspace_names || []).join(', '))}">${Number(singleAcc.window_count)} ${esc(tr.windowsCount)} · </span>`
+    : '';
+  const switcherHtml = showAccountSwitcher ? `
     <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
       <div class="dim" style="font-size:11px;font-weight:600;margin-bottom:5px">${esc(tr.switchAccount)}</div>
       <div class="hub-switcher" style="margin-top:0;padding-top:0;border-top:none">
@@ -3541,10 +3564,13 @@ function renderQuotaTab() {
         <div>
           <strong>${esc(q.account?.tier_name || (q.connected ? 'Antigravity Hub' : tr.hubOffline))}</strong>
           <div class="dim" style="font-size:11.5px">
-            ${q.account?.email_masked ? `${esc(q.account.email_masked)} · ` : ''}${esc(tr.quotaUpdatedAt)} <span class="num">${esc(updatedStr)}</span>
+            ${q.account?.email_masked ? `${esc(q.account.email_masked)} · ` : ''}${singleAccWindows}${esc(tr.quotaUpdatedAt)} <span class="num">${esc(updatedStr)}</span>
           </div>
         </div>
-        <button type="button" id="btnQuotaRefresh" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(state.quotaRefreshing ? tr.quotaRefreshing : tr.refresh)}</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <button type="button" id="btnIdeAccount">${esc(tr.ideAccountBtn)}</button>
+          <button type="button" id="btnQuotaRefresh" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(state.quotaRefreshing ? tr.quotaRefreshing : tr.refresh)}</button>
+        </div>
       </div>
       ${switcherHtml}
     </div>
@@ -3614,6 +3640,13 @@ function renderQuotaTab() {
     ` : ''}
   `;
 
+  panel.querySelector('#btnIdeAccount')?.addEventListener('click', () => {
+    if (window.sidecar?.openIdeAccount) {
+      void window.sidecar.openIdeAccount().catch((err) => showToast(err?.message || tr.ideAccountHint));
+    } else {
+      showToast(tr.ideAccountHint);
+    }
+  });
   panel.querySelector('#btnQuotaRefresh')?.addEventListener('click', () => void loadQuota(true, true));
   panel.querySelectorAll('[data-select-hub]').forEach((btn) => {
     btn.addEventListener('click', () => void selectQuotaHub(btn.dataset.selectHub));

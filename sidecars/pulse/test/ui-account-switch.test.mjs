@@ -109,3 +109,82 @@ test('UI auto-reloads all data when the account identity changes (no manual refr
   // Stop the poll loop so the test process can exit.
   sandbox.document.hidden = true;
 });
+
+test('Quota tab hides hub-switcher when all windows share one active account and wires IDE Account button', async () => {
+  const html = readFileSync(join(webDir, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].filter((m) => m[1].trim());
+  const { idMap, makeEl } = makeDom();
+
+  let ideAccountCalls = 0;
+  const quotaBtn = makeEl('button', 'btnIdeAccount');
+  idMap.get('panel-quota').querySelector = (sel) => {
+    if (sel === '#btnIdeAccount') return quotaBtn;
+    return idMap.get(sel.replace(/^#/, '')) || null;
+  };
+
+  const respond = (url) => {
+    const p = String(url).split('?')[0];
+    let body = {};
+    if (p === '/api/identity') body = { identity_key: 'AAA', email_masked: 'da****@gmail.com', connected: true };
+    else if (p === '/api/settings') body = { language: 'vi', usdToVnd: 25500, pollIntervalMs: 60000, selectedHubId: 'pid:1420:58624' };
+    else if (p === '/api/health') body = { ok: true, ls_connected: true };
+    else if (p === '/api/quota') {
+      body = {
+        connected: true,
+        account: { email_masked: 'da****@gmail.com', tier_name: 'Google AI Pro' },
+        pools: [],
+        model_quotas: [],
+        available_accounts: [
+          { hub_id: 'env', email_masked: 'da****@gmail.com', tier_name: 'Google AI Pro', window_count: 3, workspace_names: ['w1', 'w2'], active: true },
+        ],
+      };
+    } else if (p === '/api/session') body = { error: 'no-conversation' };
+    return Promise.resolve({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) });
+  };
+
+  const sandbox = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Set, Map, JSON, Promise, Intl,
+    encodeURIComponent, URLSearchParams, clearTimeout, FormData: class {},
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; },
+    setInterval: () => 1, clearInterval: () => {},
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    MutationObserver: class { observe() {} disconnect() {} },
+    document: {
+      hidden: false,
+      body: { classList: { contains: () => false }, appendChild() {} },
+      documentElement: { lang: 'vi', style: {}, classList: { toggle() {} }, dataset: {} },
+      getElementById(id) { return idMap.get(id) || makeEl('div', id); },
+      addEventListener() {},
+      activeElement: null,
+    },
+    window: {
+      innerWidth: 420, innerHeight: 900, location: { search: '' },
+      addEventListener() {},
+      matchMedia: () => ({ matches: true, addEventListener() {} }),
+      sidecar: {
+        conversationId: '',
+        fetch: (url) => respond(url),
+        openIdeAccount: async () => { ideAccountCalls += 1; return { ok: true }; },
+      },
+    },
+    navigator: { clipboard: { writeText: async () => {} } },
+  };
+  sandbox.window.window = sandbox.window;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  for (const m of scripts) vm.runInContext(m[1], sandbox);
+
+  await new Promise((r) => setTimeout(r, 250));
+  idMap.get('mainTablist').dispatch('click', { target: idMap.get('tab-quota') });
+  await new Promise((r) => setTimeout(r, 150));
+
+  const quotaHtml = idMap.get('panel-quota').innerHTML;
+  assert.ok(!quotaHtml.includes('class="hub-switcher"'), 'single active account must not render multi-window switcher');
+  assert.match(quotaHtml, /3 cửa sổ/, 'shows compact active window count');
+  assert.match(quotaHtml, /Tài khoản IDE/, 'renders IDE Account button');
+
+  quotaBtn.dispatch('click');
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(ideAccountCalls, 1, 'clicking IDE Account button invokes sidecar.openIdeAccount()');
+  sandbox.document.hidden = true;
+});

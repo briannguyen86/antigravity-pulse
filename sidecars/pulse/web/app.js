@@ -1071,8 +1071,13 @@ function renderQuotaTab() {
     if (acc.email_masked) maskedCounts.set(acc.email_masked, (maskedCounts.get(acc.email_masked) || 0) + 1);
   }
   const hasAccountOverride = Boolean(state.settings?.selectedHubId || state.settings?.selectedAccountEmail);
-  const hasMultipleAccounts = availAccounts.length > 1 || hasAccountOverride;
-  const switcherHtml = hasMultipleAccounts ? `
+  const hasUnmatchedOverride = hasAccountOverride && availAccounts.length > 0 && !availAccounts.some((a) => a.active);
+  const showAccountSwitcher = availAccounts.length > 1 || hasUnmatchedOverride;
+  const singleAcc = availAccounts.length === 1 ? availAccounts[0] : null;
+  const singleAccWindows = singleAcc && Number(singleAcc.window_count || 1) > 1
+    ? `<span title="${esc((singleAcc.workspace_names || []).join(', '))}">${Number(singleAcc.window_count)} ${esc(tr.windowsCount)} · </span>`
+    : '';
+  const switcherHtml = showAccountSwitcher ? `
     <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
       <div class="dim" style="font-size:11px;font-weight:600;margin-bottom:5px">${esc(tr.switchAccount)}</div>
       <div class="hub-switcher" style="margin-top:0;padding-top:0;border-top:none">
@@ -1094,10 +1099,13 @@ function renderQuotaTab() {
         <div>
           <strong>${esc(q.account?.tier_name || (q.connected ? 'Antigravity Hub' : tr.hubOffline))}</strong>
           <div class="dim" style="font-size:11.5px">
-            ${q.account?.email_masked ? `${esc(q.account.email_masked)} · ` : ''}${esc(tr.quotaUpdatedAt)} <span class="num">${esc(updatedStr)}</span>
+            ${q.account?.email_masked ? `${esc(q.account.email_masked)} · ` : ''}${singleAccWindows}${esc(tr.quotaUpdatedAt)} <span class="num">${esc(updatedStr)}</span>
           </div>
         </div>
-        <button type="button" id="btnQuotaRefresh" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(state.quotaRefreshing ? tr.quotaRefreshing : tr.refresh)}</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <button type="button" id="btnIdeAccount">${esc(tr.ideAccountBtn)}</button>
+          <button type="button" id="btnQuotaRefresh" ${state.quotaRefreshing ? 'disabled' : ''}>${esc(state.quotaRefreshing ? tr.quotaRefreshing : tr.refresh)}</button>
+        </div>
       </div>
       ${switcherHtml}
     </div>
@@ -1167,6 +1175,13 @@ function renderQuotaTab() {
     ` : ''}
   `;
 
+  panel.querySelector('#btnIdeAccount')?.addEventListener('click', () => {
+    if (window.sidecar?.openIdeAccount) {
+      void window.sidecar.openIdeAccount().catch((err) => showToast(err?.message || tr.ideAccountHint));
+    } else {
+      showToast(tr.ideAccountHint);
+    }
+  });
   panel.querySelector('#btnQuotaRefresh')?.addEventListener('click', () => void loadQuota(true, true));
   panel.querySelectorAll('[data-select-hub]').forEach((btn) => {
     btn.addEventListener('click', () => void selectQuotaHub(btn.dataset.selectHub));

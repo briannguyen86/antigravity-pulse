@@ -15,11 +15,11 @@
 Copy or clone this repository into `~/.gemini/config/plugins/antigravity-pulse`, enable **Antigravity Pulse** under **Customizations → Installed**, then open `+` in the right pane (`AUX_PANE`) → **Antigravity Pulse**.
 
 ### 2. Antigravity IDE / VS Code (`.vsix`)
-Install the prebuilt zero-dependency extension from `dist/antigravity-pulse-ide-1.0.1.vsix`:
-- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose `dist/antigravity-pulse-ide-1.0.1.vsix`
+Install the prebuilt zero-dependency extension from `dist/antigravity-pulse-ide-1.0.2.vsix`:
+- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose `dist/antigravity-pulse-ide-1.0.2.vsix`
 - **CLI**:
   ```bash
-  antigravity-ide --install-extension dist/antigravity-pulse-ide-1.0.1.vsix
+  antigravity-ide --install-extension dist/antigravity-pulse-ide-1.0.2.vsix
   ```
 
 ### 3. Standalone Web Dashboard
@@ -91,7 +91,7 @@ antigravity-pulse/
 ├── pricing-catalog.json
 ├── assets/logo.svg
 ├── dist/
-│   └── antigravity-pulse-ide-1.0.1.vsix # Gói cài trực tiếp vào Antigravity IDE
+│   └── antigravity-pulse-ide-1.0.2.vsix # Gói cài trực tiếp vào Antigravity IDE
 ├── skills/
 │   ├── token-saver/SKILL.md             # Module 5: Skill /token-saver on-demand
 │   └── pulse-lean-workflow/SKILL.md     # Workflow digest: chỉ đọc khối ngắn

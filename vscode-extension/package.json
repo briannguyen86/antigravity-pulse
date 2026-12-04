@@ -2,7 +2,7 @@
   "name": "antigravity-pulse-ide",
   "displayName": "Antigravity Pulse",
   "description": "Token cost analytics (USD/VND), Context Breakdown, Smart Handoff, Static Overhead Audit, Quota Pools & tok/s for Antigravity IDE.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "antigravity-pulse",
   "license": "MIT",
   "repository": {

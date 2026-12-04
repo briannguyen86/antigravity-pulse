@@ -5,6 +5,8 @@
   --fg: var(--foreground, #0f172a);
   --surface: #ffffff;
   --surface-alt: color-mix(in srgb, var(--fg) 3.5%, var(--bg));
+  --select-bg: var(--dropdown-bg, #ffffff);
+  --select-fg: var(--dropdown-fg, #0f172a);
   --card: color-mix(in srgb, var(--fg) 4.5%, var(--bg));
   --card-hi: color-mix(in srgb, var(--fg) 8.5%, var(--bg));
   --dim: color-mix(in srgb, var(--fg) 68%, var(--bg));
@@ -25,11 +27,18 @@
   accent-color: var(--accent);
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: var(--background, #121418);
   --fg: var(--foreground, #e5e7eb);
   --surface: color-mix(in srgb, var(--fg) 5.5%, var(--bg));
   --surface-alt: color-mix(in srgb, var(--fg) 3.5%, var(--bg));
+  --select-bg: var(--dropdown-bg, #1c2128);
+  --select-fg: var(--dropdown-fg, #f1f5f9);
   --card: color-mix(in srgb, var(--fg) 5%, transparent);
   --card-hi: color-mix(in srgb, var(--fg) 9.5%, transparent);
   --dim: color-mix(in srgb, var(--fg) 72%, var(--bg));
@@ -249,8 +258,8 @@ select:focus-visible {
 .lang-select {
   appearance: auto;
   font: inherit;
-  color: var(--fg);
-  background: var(--card);
+  color: var(--select-fg);
+  background-color: var(--select-bg);
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 4px 6px;
@@ -260,8 +269,13 @@ select:focus-visible {
 }
 
 .lang-select:hover {
-  background: var(--card-hi);
-  border-color: color-mix(in srgb, var(--fg) 28%, transparent);
+  border-color: color-mix(in srgb, var(--fg) 32%, transparent);
+}
+
+select option,
+select optgroup {
+  background-color: var(--select-bg);
+  color: var(--select-fg);
 }
 
 @container shell (max-width: 360px) {
@@ -1056,8 +1070,8 @@ th[aria-sort="descending"] .sort-ind::after {
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface-alt);
-  color: var(--fg);
+  background-color: var(--select-bg);
+  color: var(--select-fg);
   font: inherit;
 }
 

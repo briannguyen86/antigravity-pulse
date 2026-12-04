@@ -166,7 +166,7 @@ function buildWebviewHtml(pulseRoot) {
   let html = fs.readFileSync(indexPath, 'utf8');
   const nonce = crypto.randomBytes(16).toString('hex');
   const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:; connect-src 'none'; font-src 'none';" />`;
-  const vscodeThemeVars = `<style>:root{--background:var(--vscode-sideBar-background,var(--vscode-editor-background));--foreground:var(--vscode-foreground);}</style>`;
+  const vscodeThemeVars = `<style>:root{--background:var(--vscode-sideBar-background,var(--vscode-editor-background));--foreground:var(--vscode-foreground);--dropdown-bg:var(--vscode-dropdown-background);--dropdown-fg:var(--vscode-dropdown-foreground);}</style>`;
 
   const replaceOnce = (source, needle, replacement, label) => {
     if (!source.includes(needle)) {

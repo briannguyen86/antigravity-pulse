@@ -2,6 +2,11 @@
 
 All notable changes to **Antigravity Pulse** are documented in this file.
 
+## [1.0.2] - 2026-12-04
+
+### Fixed
+- **Dark-Mode Dropdown Visibility in Antigravity IDE (Windows)**: Replaced translucent `var(--card)` background on `<select>` controls (`.lang-select` and Settings `<select>` fields) with opaque theme-aware `--select-bg` / `--select-fg` mapped to `--vscode-dropdown-background` / `--vscode-dropdown-foreground` plus explicit `<option>` colors and `color-scheme` rules so language options never render white-on-white.
+
 ## [1.0.1] - 2026-12-04
 
 ### Changed

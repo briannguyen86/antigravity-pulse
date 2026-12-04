@@ -1,0 +1,146 @@
+# Antigravity Pulse
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Node.js >= 20](https://img.shields.io/badge/Node.js-%E2%89%A520%20ESM-339933.svg)](https://nodejs.org/)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20npm-brightgreen.svg)](#privacy--security-guarantee)
+[![Languages](https://img.shields.io/badge/Languages-vi%20%7C%20en%20%7C%20zh%20%7C%20ja%20%7C%20ko%20%7C%20es-orange.svg)](#6-language-support)
+
+**100% Free & Open-Source (MIT)** real-time token telemetry, USD/VND cost analytics, context bloat diagnostics, live Quota Pools (`5h` & `weekly`), and `tok/s` / `TTFT` profiler for **Google Antigravity** and **Antigravity IDE / VS Code** — written in pure **Node.js ESM with zero external dependencies**.
+
+---
+
+## Quick Start (International)
+
+### 1. Antigravity 2.0 (Sidecar Plugin)
+Copy or clone this repository into `~/.gemini/config/plugins/antigravity-pulse`, enable **Antigravity Pulse** under **Customizations → Installed**, then open `+` in the right pane (`AUX_PANE`) → **Antigravity Pulse**.
+
+### 2. Antigravity IDE / VS Code (`.vsix`)
+Install the prebuilt zero-dependency extension from `dist/antigravity-pulse-ide-1.0.0.vsix`:
+- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose `dist/antigravity-pulse-ide-1.0.0.vsix`
+- **CLI**:
+  ```bash
+  antigravity-ide --install-extension dist/antigravity-pulse-ide-1.0.0.vsix
+  ```
+
+### 3. Standalone Web Dashboard
+```bash
+node sidecars/pulse/standalone.mjs --port 8787
+```
+
+### 4. Token-Lean Agent CLI Digest
+```bash
+node sidecars/pulse/scripts/pulse-cli.mjs digest --lang en
+```
+
+## 6-Language Support
+All UI controls, backend optimum/trend diagnostics, Smart Handoff prompts, CLI digests, Markdown exports, and IDE Status Bar tooltips natively support:
+`vi` (Tiếng Việt) · `en` (English) · `zh` (简体中文) · `ja` (日本語) · `ko` (한국어) · `es` (Español)
+
+## Privacy & Security Guarantee
+- **Zero external packages**: 100% pure Node.js built-ins; no third-party telemetry or network calls outside loopback Language Server hubs.
+- **Secret-safe by design**: Email addresses are masked (`de****@example.com`), CSRF tokens are never serialized to the browser or disk, and the Static Overhead Auditor reads MCP server names only without ever inspecting `env`, headers, or credentials.
+
+## Support
+Antigravity Pulse is free and MIT-licensed. If it saves you tokens or money:
+- Configure your own link anytime in `plugin.json` (`"supportUrl"`) or inside **Settings → Support / Buy me a coffee URL (HTTPS)**.
+- Or customize the default project page before publishing your fork!
+
+---
+
+## Tài liệu chi tiết (Tiếng Việt)
+
+Plugin giám sát và phân tích hiệu suất **Google Antigravity** thuần **Node.js ESM (0 thư viện ngoài, không cần Python)**, kết hợp kiến trúc sidecar gọn nhẹ (`transcript.jsonl`) và dữ liệu thời gian thực từ Language Server Connect RPC.
+
+### Tính năng theo 3 Giai đoạn
+
+- **Giai đoạn 1 — Phân tích Phiên Trực tiếp (`Phiên hiện tại`)**
+  - Đọc trực tiếp `transcript.jsonl` (hỗ trợ `antigravity/brain`, `antigravity-cli/brain`, `antigravity-ide/brain`), cache thông minh theo `mtimeMs:size`.
+  - **Điểm tối ưu phiên (0–100)** đánh giá 5 yếu tố: độ phình ngữ cảnh (38%), tỷ lệ trúng cache & token nạp mới (22%), chi phí biên so với trung bình (15%), độ sâu số bước (13%), và cảnh báo mất cache (12%).
+  - **Xu hướng chi phí (Cost Trend)** dùng hồi quy tuyến tính (`slope/bước`), hệ số biến động (`CV%`) và so sánh nửa sau vs nửa đầu.
+  - **Biểu đồ cột chồng 3 màu + đường tăng trưởng ngữ cảnh (SVG)** có tooltip tương tác và click nhảy thẳng tới hóa đơn từng bước.
+  - Bóc tách chi phí **USD + VNĐ**, thống kê theo `Từng bước`, `Lượt hỏi`, `Model & Tool`, xuất báo cáo **CSV (UTF-8 BOM)** và **Markdown**.
+
+- **Giai đoạn 2 — Thống kê Lịch sử Đa phiên & Web Độc lập (`Lịch sử`)**
+  - Quét tăng dần (incremental) toàn bộ phiên trong `brain/`, lưu chỉ mục gọn nhẹ tại `~/.gemini/antigravity/sidecar_data/antigravity-pulse/history-index.json`.
+  - Bộ lọc thời gian `Hôm nay` / `7 ngày` / `30 ngày` / `Tất cả`, biểu đồ chi phí theo ngày, bảng xếp hạng theo Model, và bấm vào bất kỳ phiên cũ nào để xem lại chi tiết.
+  - Chế độ **Standalone Web** (`node sidecars/pulse/standalone.mjs --port 8787`) bảo vệ loopback mặc định và hỗ trợ `--token` khi mở trên non-loopback host.
+
+- **Giai đoạn 3 — Quota Pools & Tốc độ trực tiếp (`Quota & Tốc độ`)**
+  - Tự động phát hiện Language Server Hub (`ANTIGRAVITY_LS_ADDRESS` hoặc `daemon/hub_*.json` còn sống) để gọi Connect RPC (`GetUserStatus`, `RetrieveUserQuotaSummary`, `GetCascadeTrajectory`).
+  - Hiển thị **Quota Pools (5h & Tuần)** kèm đồng hồ đếm ngược reset và trạng thái từng Model, tốc độ **`tok/s`**, **`TTFT`**, và tự động hạ cấp về ngoại tuyến khi không có Hub.
+
+- **Đa ngôn ngữ (6 thứ tiếng), Nút Ủng hộ & Responsive Container Queries**
+  - Hỗ trợ đầy đủ **Tiếng Việt (`vi`)**, **English (`en`)**, **简体中文 (`zh`)**, **日本語 (`ja`)**, **한국어 (`ko`)**, **Español (`es`)** đồng bộ trên Web UI, Backend, CLI (`--lang`) và nút **Ủng hộ / Buy me a coffee**.
+  - Bố cục `@container` co giãn mượt từ thanh bên hẹp ~`280px` tới web toàn màn hình.
+
+- **5 Module Tiết kiệm Input / Output Token (`Phiên hiện tại` + tab `Tối ưu`)**
+  1. Phân rã ngữ cảnh 8 nhóm & Top bước làm phình ngữ cảnh / rớt cache.
+  2. **Smart Handoff 1-Click** (`/api/handoff`) tóm tắt ngữ cảnh `<500` tokens.
+  3. **Static Overhead Auditor** (`/api/audit`) kiểm toán plugin, skill, rules và MCP (chỉ lấy tên, không đọc secret).
+  4. Chẩn đoán Thinking/Output & bảng hiệu suất chi phí theo Model 30 ngày.
+  5. Skill `/token-saver` và `pulse-lean-workflow` (`pulse-cli.mjs digest`).
+
+### Cấu trúc thư mục
+
+```text
+antigravity-pulse/
+├── LICENSE                              # MIT License
+├── CHANGELOG.md
+├── README.md
+├── plugin.json
+├── pricing-catalog.json
+├── assets/logo.svg
+├── dist/
+│   └── antigravity-pulse-ide-1.0.0.vsix # Gói cài trực tiếp vào Antigravity IDE
+├── skills/
+│   ├── token-saver/SKILL.md             # Module 5: Skill /token-saver on-demand
+│   └── pulse-lean-workflow/SKILL.md     # Workflow digest: chỉ đọc khối ngắn
+├── vscode-extension/                    # Nguồn extension Antigravity IDE / VS Code
+│   ├── LICENSE
+│   ├── package.json
+│   ├── extension.js
+│   ├── README.md
+│   └── media/
+└── sidecars/pulse/
+    ├── sidecar.json
+    ├── package.json
+    ├── main.mjs                         # Entry SidecarApp (AUX_PANE)
+    ├── standalone.mjs                   # Entry Web độc lập (--port, --host, --token)
+    ├── scripts/
+    │   ├── build-web.mjs                # Đóng gói web/ -> web/index.html
+    │   ├── build-vsix.mjs               # Đóng gói dist/*.vsix (0 deps)
+    │   ├── build-release.mjs            # Đóng gói VSIX + Plugin ZIP + SHA256SUMS.txt
+    │   └── pulse-cli.mjs                # CLI Digest gọn nhẹ cho agent
+    ├── backend/
+    │   ├── config.mjs
+    │   ├── i18n-backend.mjs             # Chuỗi bản địa hóa 6 ngôn ngữ
+    │   ├── pricing.mjs
+    │   ├── transcript-parser.mjs
+    │   ├── session-analytics.mjs
+    │   ├── handoff-builder.mjs
+    │   ├── overhead-auditor.mjs
+    │   ├── ls-client.mjs
+    │   ├── quota-pools.mjs
+    │   ├── history-scanner.mjs
+    │   ├── exporter.mjs
+    │   ├── digest.mjs
+    │   └── router.mjs
+    ├── web/
+    │   ├── index.template.html
+    │   ├── index.html                   # Tệp tự chứa cho Webview gateway
+    │   ├── styles.css
+    │   ├── i18n.js
+    │   └── app.js
+    └── test/*.test.mjs
+```
+
+### Đóng gói & Kiểm thử
+
+```powershell
+# Đóng gói web + VSIX + Plugin ZIP + SHA256SUMS.txt
+cd sidecars/pulse
+node scripts/build-release.mjs
+
+# Chạy toàn bộ test tự động
+node --test test/*.test.mjs
+```

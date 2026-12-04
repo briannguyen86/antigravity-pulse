@@ -1,0 +1,14 @@
+{
+  "name": "antigravity-pulse-sidecar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure Node.js ESM backend and Web UI for Antigravity Pulse.",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "build:vsix": "node scripts/build-vsix.mjs",
+    "build:release": "node scripts/build-release.mjs",
+    "standalone": "node standalone.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

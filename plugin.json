@@ -1,0 +1,16 @@
+{
+  "name": "antigravity-pulse",
+  "displayName": "Antigravity Pulse",
+  "version": "1.0.0",
+  "description": "Monitor live session cost, token & cache efficiency, optimum score, tok/s, TTFT, Quota Pools, and multi-session history in pure Node.js.",
+  "author": "Antigravity Pulse Contributors",
+  "license": "MIT",
+  "repository": "https://github.com/antigravity-pulse/antigravity-pulse",
+  "supportUrl": "https://github.com/antigravity-pulse/antigravity-pulse#support",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Mở bảng phân tích Antigravity Pulse cho phiên hội thoại này",
+    "Kiểm tra điểm tối ưu, chi phí USD/VNĐ và Quota Pools còn lại",
+    "Xem thống kê lịch sử sử dụng token và tốc độ các model"
+  ]
+}

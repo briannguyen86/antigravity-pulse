@@ -1,0 +1,83 @@
+{
+  "name": "antigravity-pulse-ide",
+  "displayName": "Antigravity Pulse",
+  "description": "Token cost analytics (USD/VND), Context Breakdown, Smart Handoff, Static Overhead Audit, Quota Pools & tok/s for Antigravity IDE.",
+  "version": "1.0.0",
+  "publisher": "antigravity-pulse",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/antigravity-pulse/antigravity-pulse.git"
+  },
+  "homepage": "https://github.com/antigravity-pulse/antigravity-pulse#readme",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "antigravity-pulse",
+          "title": "Antigravity Pulse",
+          "icon": "media/pulse-activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "antigravity-pulse": [
+        {
+          "type": "webview",
+          "id": "antigravityPulse.sidebarView",
+          "name": "Dashboard"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "antigravityPulse.openPanel",
+        "title": "Open Dashboard Panel",
+        "category": "Antigravity Pulse",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "antigravityPulse.openBrowser",
+        "title": "Open in External Browser",
+        "category": "Antigravity Pulse",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "antigravityPulse.refresh",
+        "title": "Refresh Analytics",
+        "category": "Antigravity Pulse",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "antigravityPulse.refresh",
+          "when": "view == antigravityPulse.sidebarView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "antigravityPulse.openPanel",
+          "when": "view == antigravityPulse.sidebarView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "antigravityPulse.openBrowser",
+          "when": "view == antigravityPulse.sidebarView",
+          "group": "navigation@3"
+        }
+      ]
+    }
+  }
+}

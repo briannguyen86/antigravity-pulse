@@ -37,11 +37,16 @@ function resolvePulseRoot(extensionPath) {
 async function loadRuntime(extensionPath) {
   if (!runtimePromise) {
     runtimePromise = (async () => {
+      const ideLang = String((vscode.env && vscode.env.language) || '').trim();
+      if (ideLang && !/^en(?:[-_]|$)/i.test(ideLang) && !process.env.ANTIGRAVITY_PULSE_LANG) {
+        process.env.ANTIGRAVITY_PULSE_LANG = ideLang;
+      }
       const pulseRoot = resolvePulseRoot(extensionPath);
-      const [configMod, routerMod, lsMod, standaloneMod] = await Promise.all([
+      const [configMod, routerMod, lsMod, auditMod, standaloneMod] = await Promise.all([
         import(pathToFileURL(path.join(pulseRoot, 'backend', 'config.mjs')).href),
         import(pathToFileURL(path.join(pulseRoot, 'backend', 'router.mjs')).href),
         import(pathToFileURL(path.join(pulseRoot, 'backend', 'ls-client.mjs')).href),
+        import(pathToFileURL(path.join(pulseRoot, 'backend', 'overhead-auditor.mjs')).href),
         import(pathToFileURL(path.join(pulseRoot, 'standalone.mjs')).href),
       ]);
       const paths = configMod.getRuntimePaths();
@@ -50,7 +55,9 @@ async function loadRuntime(extensionPath) {
         paths,
         handleApiRoute: routerMod.handleApiRoute,
         loadSettings: configMod.loadSettings,
+        formatLocalMoney: configMod.formatLocalMoney,
         ensureHubConnection: lsMod.ensureHubConnection,
+        resolveConfigShortcutTarget: auditMod.resolveConfigShortcutTarget,
         createStandaloneServer: standaloneMod.createStandaloneServer,
       };
     })().catch((err) => {
@@ -151,6 +158,9 @@ function buildWebviewBridgeScript(nonce) {
     openIdeAccount: function () {
       return sendRpc('openIdeAccount', {});
     },
+    openConfigShortcut: function (target) {
+      return sendRpc('openConfigShortcut', { target: String(target || '') });
+    },
     agent: {
       startConversation: function (prompt, title) {
         return sendRpc('startConversation', { prompt: String(prompt || ''), title: String(title || '') });
@@ -193,11 +203,12 @@ function formatCompactTok(n) {
   return String(Math.round(num));
 }
 
-function formatMoneyBadge(usd, settings) {
-  const rate = Number(settings?.usdToVnd || 25500);
+function formatMoneyBadge(usd, settings, formatLocalMoney) {
   const v = Number(usd || 0);
-  if (settings?.currency === 'VND') {
-    return `${Math.round(v * rate).toLocaleString('vi-VN')}₫`;
+  if ((settings?.currency === 'LOCAL' || settings?.currency === 'VND') && typeof formatLocalMoney === 'function') {
+    const code = settings.currency === 'VND' ? 'VND' : (settings.localCurrency || 'VND');
+    const rate = code === 'VND' ? (settings.fxRate || settings.usdToVnd) : settings.fxRate;
+    return formatLocalMoney(v, code, rate, { compact: code === 'VND' });
   }
   return `$${v.toFixed(v >= 1 ? 2 : 3)}`;
 }
@@ -209,15 +220,61 @@ function getWorkspaceUris() {
 }
 
 let statusUpdating = false;
+const shownIdeAlertKeys = new Set();
 
 const STATUS_TEXT = {
-  vi: { cost: 'Chi phí', ctx: 'Ngữ cảnh', peak: 'Đỉnh', score: 'Điểm tối ưu', open: 'Nhấn để mở Antigravity Pulse Dashboard', account: 'Tài khoản' },
-  en: { cost: 'Cost', ctx: 'Context', peak: 'Peak', score: 'Optimum score', open: 'Click to open Antigravity Pulse Dashboard', account: 'Account' },
-  zh: { cost: '费用', ctx: '上下文', peak: '峰值', score: '优化评分', open: '点击打开 Antigravity Pulse 控制台', account: '账号' },
-  ja: { cost: 'コスト', ctx: 'コンテキスト', peak: '最大', score: '最適スコア', open: 'クリックして Antigravity Pulse を開く', account: 'アカウント' },
-  ko: { cost: '비용', ctx: '컨텍스트', peak: '최고', score: '최적화 점수', open: '클릭하여 Antigravity Pulse 열기', account: '계정' },
-  es: { cost: 'Costo', ctx: 'Contexto', peak: 'Pico', score: 'Puntaje óptimo', open: 'Clic para abrir Antigravity Pulse', account: 'Cuenta' },
+  vi: {
+    cost: 'Chi phí', ctx: 'Ngữ cảnh', peak: 'Đỉnh', score: 'Điểm tối ưu',
+    open: 'Nhấn để mở Antigravity Pulse Dashboard', account: 'Tài khoản',
+    budgetDaily: 'Ngân sách ngày', budgetMonthly: 'Ngân sách tháng', alert: 'Cảnh báo', openDashboard: 'Mở Pulse',
+    savedFile: (f) => `Antigravity Pulse: Đã lưu ${f}`,
+    handoffReady: 'Antigravity Pulse: Đã mở phiên mới và copy prompt bàn giao — nhấn Ctrl+V để dán và gửi.',
+  },
+  en: {
+    cost: 'Cost', ctx: 'Context', peak: 'Peak', score: 'Optimum score',
+    open: 'Click to open Antigravity Pulse Dashboard', account: 'Account',
+    budgetDaily: 'Daily budget', budgetMonthly: 'Monthly budget', alert: 'Alert', openDashboard: 'Open Pulse',
+    savedFile: (f) => `Antigravity Pulse: Saved ${f}`,
+    handoffReady: 'Antigravity Pulse: Opened a new conversation and copied the handoff prompt — press Ctrl+V / Cmd+V to paste.',
+  },
+  zh: {
+    cost: '费用', ctx: '上下文', peak: '峰值', score: '优化评分',
+    open: '点击打开 Antigravity Pulse 控制台', account: '账号',
+    budgetDaily: '每日预算', budgetMonthly: '每月预算', alert: '预警', openDashboard: '打开 Pulse',
+    savedFile: (f) => `Antigravity Pulse: 已保存 ${f}`,
+    handoffReady: 'Antigravity Pulse: 已开启新会话并复制交接提示词 — 按 Ctrl+V / Cmd+V 粘贴发送。',
+  },
+  ja: {
+    cost: 'コスト', ctx: 'コンテキスト', peak: '最大', score: '最適スコア',
+    open: 'クリックして Antigravity Pulse を開く', account: 'アカウント',
+    budgetDaily: '日次予算', budgetMonthly: '月次予算', alert: '警告', openDashboard: 'Pulse を開く',
+    savedFile: (f) => `Antigravity Pulse: ${f} を保存しました`,
+    handoffReady: 'Antigravity Pulse: 新しい会話を開始し引き継ぎプロンプトをコピーしました — Ctrl+V / Cmd+V で貼り付けてください。',
+  },
+  ko: {
+    cost: '비용', ctx: '컨텍스트', peak: '최고', score: '최적화 점수',
+    open: '클릭하여 Antigravity Pulse 열기', account: '계정',
+    budgetDaily: '일간 예산', budgetMonthly: '월간 예산', alert: '경고', openDashboard: 'Pulse 열기',
+    savedFile: (f) => `Antigravity Pulse: ${f} 저장 완료`,
+    handoffReady: 'Antigravity Pulse: 새 대화를 열고 인계 프롬프트를 복사했습니다 — Ctrl+V / Cmd+V로 붙여넣으세요.',
+  },
+  es: {
+    cost: 'Costo', ctx: 'Contexto', peak: 'Pico', score: 'Puntaje óptimo',
+    open: 'Clic para abrir Antigravity Pulse', account: 'Cuenta',
+    budgetDaily: 'Presupuesto diario', budgetMonthly: 'Presupuesto mensual', alert: 'Alerta', openDashboard: 'Abrir Pulse',
+    savedFile: (f) => `Antigravity Pulse: Guardado ${f}`,
+    handoffReady: 'Antigravity Pulse: Nueva conversación abierta y prompt copiado — pulsa Ctrl+V / Cmd+V para pegar.',
+  },
 };
+
+function formatCompactDurationShort(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.max(1, Math.round(s / 60));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h${m % 60 ? `${m % 60}m` : ''}`;
+  return `${Math.floor(h / 24)}d${h % 24 ? `${h % 24}h` : ''}`;
+}
 
 async function updateStatusBar(context) {
   if (!statusBarItem || statusUpdating) return;
@@ -225,36 +282,93 @@ async function updateStatusBar(context) {
   try {
     const rt = await loadRuntime(context.extensionPath);
     const settings = rt.loadSettings(rt.paths);
-    const L = STATUS_TEXT[settings.language] || STATUS_TEXT.vi;
+    const L = STATUS_TEXT[settings.language] || STATUS_TEXT.en;
     const ctx = { paths: rt.paths, mode: 'ide-webview', workspaceUris: getWorkspaceUris() };
     // Identity probe first: detects account/hub switches and invalidates stale quota caches.
     const idRes = await rt.handleApiRoute('/api/identity', 'GET', {}, ctx).catch(() => null);
     const account = idRes?.body?.email_masked || '';
-    const res = await rt.handleApiRoute('/api/session', 'GET', { fallbackLatest: '1' }, ctx);
+    const [res, quotaRes] = await Promise.all([
+      rt.handleApiRoute('/api/session', 'GET', { fallbackLatest: '1' }, ctx).catch(() => null),
+      rt.handleApiRoute('/api/quota', 'GET', { refresh: '0' }, ctx).catch(() => null),
+    ]);
     const report = res?.body;
+    const quotaBody = quotaRes?.body || null;
+    const alerts = Array.isArray(quotaBody?.alerts) ? quotaBody.alerts : [];
+    const topAlert = alerts[0] || null;
+    const budget = quotaBody?.budget || null;
+
+    if (topAlert?.severity === 'critical') {
+      statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+    } else if (topAlert?.severity === 'warn') {
+      statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+    } else {
+      statusBarItem.backgroundColor = undefined;
+    }
+
+    if (settings.proactiveAlerts !== false && topAlert?.alert_key && !shownIdeAlertKeys.has(topAlert.alert_key)) {
+      shownIdeAlertKeys.add(topAlert.alert_key);
+      const bodyMsg = topAlert.switch_hint
+        ? `${topAlert.message} ${topAlert.switch_hint}`
+        : topAlert.message;
+      void vscode.window.showWarningMessage(`Antigravity Pulse: ${bodyMsg}`, L.openDashboard).then((picked) => {
+        if (picked === L.openDashboard) {
+          void vscode.commands.executeCommand('antigravityPulse.openPanel');
+        }
+      });
+    }
+
     if (!report || report.error) {
-      statusBarItem.text = '$(pulse) Pulse';
-      statusBarItem.tooltip = `Antigravity Pulse${account ? ` — ${account}` : ''}\n${L.open}`;
+      const warnSuffix = topAlert ? ` · ⚠` : '';
+      statusBarItem.text = `${topAlert?.severity === 'critical' ? '$(warning)' : '$(pulse)'} Pulse${warnSuffix}`;
+      statusBarItem.tooltip = [
+        `Antigravity Pulse${account ? ` — ${account}` : ''}`,
+        ...alerts.slice(0, 2).map((a) => `⚠ ${a.message}`),
+        L.open,
+      ].join('\n');
       return;
     }
     const tot = report.totals || {};
     const opt = report.optimum || {};
-    const costTxt = formatMoneyBadge(tot.total_cost || 0, settings);
+    const costTxt = formatMoneyBadge(tot.total_cost || 0, settings, rt.formatLocalMoney);
     const ctxTxt = formatCompactTok(tot.current_context || 0);
-    statusBarItem.text = `$(pulse) ${costTxt} · ${ctxTxt} ctx · ${opt.score ?? 100}%`;
+    let badgeSuffix = '';
+    if (topAlert?.kind === 'quota' && topAlert.eta_sec != null) {
+      badgeSuffix = ` · ⚠ ${formatCompactDurationShort(topAlert.eta_sec)}`;
+    } else if (topAlert?.kind === 'budget') {
+      const bObj = topAlert.period === 'monthly' ? budget?.monthly : budget?.daily;
+      if (bObj?.enabled) badgeSuffix = ` · ⚠ ${Math.round(bObj.used_pct)}%`;
+    } else if (topAlert) {
+      badgeSuffix = ' · ⚠';
+    }
+    const icon = topAlert?.severity === 'critical' ? '$(warning)' : '$(pulse)';
+    statusBarItem.text = `${icon} ${costTxt} · ${ctxTxt} ctx · ${opt.score ?? 100}%${badgeSuffix}`;
 
     const rate = Number(report.usd_to_vnd || settings.usdToVnd || 25500);
-    const vndTxt = `${Math.round((tot.total_cost || 0) * rate).toLocaleString('vi-VN')} ₫`;
+    const localCode = settings.currency === 'VND' ? 'VND' : (settings.localCurrency || 'VND');
+    const localRate = localCode === 'VND' ? (settings.fxRate || rate) : settings.fxRate;
+    const localSuffix = settings.currency === 'USD' || typeof rt.formatLocalMoney !== 'function'
+      ? ''
+      : ` (${rt.formatLocalMoney(tot.total_cost || 0, localCode, localRate)})`;
+    const budgetLines = [];
+    if (budget?.daily?.enabled) {
+      budgetLines.push(`${L.budgetDaily}: $${budget.daily.spent_usd.toFixed(2)} / $${budget.daily.budget_usd.toFixed(2)} (${Math.round(budget.daily.used_pct)}%)`);
+    }
+    if (budget?.monthly?.enabled) {
+      budgetLines.push(`${L.budgetMonthly}: $${budget.monthly.spent_usd.toFixed(2)} / $${budget.monthly.budget_usd.toFixed(2)} (${Math.round(budget.monthly.used_pct)}%)`);
+    }
     statusBarItem.tooltip = [
       `Antigravity Pulse: ${report.title || String(report.session_id || '').slice(0, 8)}`,
       ...(account ? [`${L.account}: ${account}`] : []),
       `Model: ${report.primary_model_label || report.primary_model || '-'}`,
-      `${L.cost}: $${Number(tot.total_cost || 0).toFixed(4)} (${vndTxt})`,
+      `${L.cost}: $${Number(tot.total_cost || 0).toFixed(4)}${localSuffix}`,
       `${L.ctx}: ${formatCompactTok(tot.current_context)} (${L.peak}: ${formatCompactTok(tot.peak_context)})`,
       `Cache Hit: ${tot.cache_hit_pct ?? 0}% · ${L.score}: ${opt.score ?? 100}/100`,
+      ...budgetLines,
+      ...alerts.slice(0, 2).map((a) => `⚠ ${L.alert}: ${a.message}`),
       L.open,
     ].join('\n');
   } catch {
+    statusBarItem.backgroundColor = undefined;
     statusBarItem.text = '$(pulse) Pulse';
   } finally {
     statusUpdating = false;
@@ -361,14 +475,14 @@ const IDE_ACCOUNT_TEXT = {
 };
 
 async function openIdeAccountMenu(context) {
-  let lang = 'vi';
+  let lang = 'en';
   try {
     const rt = await loadRuntime(context.extensionPath);
-    lang = rt.loadSettings(rt.paths)?.language || 'vi';
+    lang = rt.loadSettings(rt.paths)?.language || 'en';
   } catch {
     // fallback to default language
   }
-  const T = IDE_ACCOUNT_TEXT[lang] || IDE_ACCOUNT_TEXT.vi;
+  const T = IDE_ACCOUNT_TEXT[lang] || IDE_ACCOUNT_TEXT.en;
   const allCmds = new Set(await vscode.commands.getCommands(true));
   const items = [];
 
@@ -492,6 +606,9 @@ async function handleWebviewMessage(webview, msg, context) {
     }
 
     if (msg.type === 'saveExport') {
+      const rt = await loadRuntime(context.extensionPath);
+      const lang = rt.loadSettings(rt.paths)?.language || 'en';
+      const L = STATUS_TEXT[lang] || STATUS_TEXT.en;
       const filename = path.basename(String(msg.filename || 'pulse-export.txt'));
       const defaultUri = vscode.Uri.file(path.join(os.homedir(), 'Downloads', filename));
       const target = await vscode.window.showSaveDialog({
@@ -500,13 +617,16 @@ async function handleWebviewMessage(webview, msg, context) {
       });
       if (target) {
         await vscode.workspace.fs.writeFile(target, Buffer.from(String(msg.text || ''), 'utf8'));
-        void vscode.window.showInformationMessage(`Antigravity Pulse: Đã lưu ${path.basename(target.fsPath)}`);
+        void vscode.window.showInformationMessage(L.savedFile(path.basename(target.fsPath)));
       }
       reply({ ok: true });
       return;
     }
 
     if (msg.type === 'startConversation') {
+      const rt = await loadRuntime(context.extensionPath);
+      const lang = rt.loadSettings(rt.paths)?.language || 'en';
+      const L = STATUS_TEXT[lang] || STATUS_TEXT.en;
       const prompt = String(msg.prompt || '');
       await vscode.env.clipboard.writeText(prompt);
       try {
@@ -514,9 +634,7 @@ async function handleWebviewMessage(webview, msg, context) {
       } catch {
         // Fallback when host command is unavailable
       }
-      void vscode.window.showInformationMessage(
-        'Antigravity Pulse: Đã mở phiên mới và copy prompt bàn giao — nhấn Ctrl+V để dán và gửi.'
-      );
+      void vscode.window.showInformationMessage(L.handoffReady);
       reply({ ok: true });
       return;
     }
@@ -524,6 +642,37 @@ async function handleWebviewMessage(webview, msg, context) {
     if (msg.type === 'openIdeAccount') {
       const opened = await openIdeAccountMenu(context);
       reply({ ok: true, opened });
+      return;
+    }
+
+    if (msg.type === 'openConfigShortcut') {
+      const rt = await loadRuntime(context.extensionPath);
+      const info = rt.resolveConfigShortcutTarget(msg.target, rt.paths);
+      if (!info) {
+        reply({ error: 'invalid-target' });
+        return;
+      }
+      if (info.kind === 'file' && fs.existsSync(info.path)) {
+        const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(info.path));
+        await vscode.window.showTextDocument(doc, { preview: false });
+        reply({ ok: true, target: info.target, openedIn: 'editor' });
+        return;
+      }
+      let openDir = fs.existsSync(info.path) ? info.path : info.fallbackDir;
+      if (!fs.existsSync(openDir) && info.target === 'skills') {
+        fs.mkdirSync(openDir, { recursive: true });
+      }
+      if (!fs.existsSync(openDir)) {
+        reply({ error: 'not-found' });
+        return;
+      }
+      const dirUri = vscode.Uri.file(openDir);
+      try {
+        await vscode.commands.executeCommand('revealFileInOS', dirUri);
+      } catch {
+        await vscode.env.openExternal(dirUri);
+      }
+      reply({ ok: true, target: info.target, openedIn: 'os' });
       return;
     }
 
@@ -668,6 +817,7 @@ function activate(context) {
 }
 
 function deactivate() {
+  shownIdeAlertKeys.clear();
   if (statusPollTimer) clearInterval(statusPollTimer);
   if (browserServerCtrl) {
     const ctrl = browserServerCtrl;

@@ -42,6 +42,7 @@ for (const getRoute of [
   '/api/health',
   '/api/session',
   '/api/quota',
+  '/api/budget',
   '/api/history',
   '/api/settings',
   '/api/export',
@@ -60,22 +61,21 @@ for (const getRoute of [
   }, 'GET');
 }
 
-app.api('/api/settings', async (data) => {
-  const res = await handleApiRoute('/api/settings', 'POST', data, {
-    paths,
-    mode: 'sidecar',
-    conversationId: app.config?.conversationId || '',
-  });
-  return toSidecarResponse(res);
-}, 'POST');
-
-app.api('/api/quota/select', async (data) => {
-  const res = await handleApiRoute('/api/quota/select', 'POST', data, {
-    paths,
-    mode: 'sidecar',
-    conversationId: app.config?.conversationId || '',
-  });
-  return toSidecarResponse(res);
-}, 'POST');
+for (const postRoute of [
+  '/api/settings',
+  '/api/quota/select',
+  '/api/audit/toggle-plugin',
+  '/api/audit/toggle-mcp',
+  '/api/audit/open-shortcut',
+]) {
+  app.api(postRoute, async (data) => {
+    const res = await handleApiRoute(postRoute, 'POST', data, {
+      paths,
+      mode: 'sidecar',
+      conversationId: app.config?.conversationId || '',
+    });
+    return toSidecarResponse(res);
+  }, 'POST');
+}
 
 app.run();

@@ -1,21 +1,43 @@
 {
   "name": "antigravity-pulse-ide",
   "displayName": "Antigravity Pulse",
-  "description": "Token cost analytics (USD/VND), Context Breakdown, Smart Handoff, Static Overhead Audit, Quota Pools & tok/s for Antigravity IDE.",
-  "version": "1.0.2",
+  "description": "Real-time token cost analytics (USD + Multi-Currency), Quota Burn-Rate Forecast, Budget Alerts, Smart Handoff & 1-Click MCP/Plugin Optimizer for Antigravity IDE.",
+  "version": "1.1.0",
   "publisher": "antigravity-pulse",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/antigravity-pulse/antigravity-pulse.git"
+    "url": "https://github.com/briannguyen86/antigravity-pulse.git"
   },
-  "homepage": "https://github.com/antigravity-pulse/antigravity-pulse#readme",
+  "homepage": "https://github.com/briannguyen86/antigravity-pulse#readme",
+  "bugs": {
+    "url": "https://github.com/briannguyen86/antigravity-pulse/issues"
+  },
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0f172a",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.80.0"
   },
   "categories": [
+    "Machine Learning",
+    "Visualization",
     "Other"
+  ],
+  "keywords": [
+    "antigravity",
+    "tokens",
+    "cost-tracker",
+    "llm",
+    "telemetry",
+    "quota",
+    "budget",
+    "mcp",
+    "context-window",
+    "gemini",
+    "claude"
   ],
   "activationEvents": [
     "onStartupFinished"

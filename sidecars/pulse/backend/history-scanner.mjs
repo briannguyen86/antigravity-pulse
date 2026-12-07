@@ -1,8 +1,13 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { UUID_RE, getRuntimePaths, loadJson, writeJsonAtomicSync } from './config.mjs';
-import { computeTokenCost, resolveModelMeta } from './pricing.mjs';
-import { parseTranscriptFile, readAnnotationTitle } from './transcript-parser.mjs';
+import { computeTokenCost, getPricingCatalogFingerprint, resolveModelMeta } from './pricing.mjs';
+import {
+  classifyBrainSource,
+  parseTranscriptFile,
+  readAnnotationTitle,
+  resolveTranscriptInLogsDir,
+} from './transcript-parser.mjs';
 
 const INDEX_VERSION = 1;
 const MAX_RETURN_RECENT = 40;
@@ -143,20 +148,16 @@ function discoverAllTranscripts(paths) {
     } catch {
       continue;
     }
-    const source = brainDir.includes('antigravity-cli') ? 'CLI' : 'Desktop';
+    const source = classifyBrainSource(brainDir);
     for (const dirName of entries) {
       if (!UUID_RE.test(dirName)) continue;
       const id = dirName.toLowerCase();
       const logsDir = join(brainDir, dirName, '.system_generated', 'logs');
-      const primary = join(logsDir, 'transcript.jsonl');
-      const full = join(logsDir, 'transcript_full.jsonl');
-      const target = existsSync(primary) ? primary : existsSync(full) ? full : '';
-      if (!target) continue;
-      const st = statSync(target, { throwIfNoEntry: false });
-      if (!st || st.size > 32 * 1024 * 1024) continue;
+      const found = resolveTranscriptInLogsDir(logsDir, source);
+      if (!found) continue;
       const prev = byId.get(id);
-      if (!prev || st.mtimeMs > prev.mtimeMs) {
-        byId.set(id, { path: target, mtimeMs: st.mtimeMs, size: st.size, source });
+      if (!prev || found.mtimeMs > prev.mtimeMs) {
+        byId.set(id, found);
       }
     }
   }
@@ -166,18 +167,29 @@ function discoverAllTranscripts(paths) {
 export async function syncHistoryIndex(options = {}) {
   const paths = options.paths || getRuntimePaths();
   const dynamicModelMap = options.dynamicModelMap || null;
+  const pricingFp = getPricingCatalogFingerprint();
 
   if (!memoryIndex || memoryIndex.dataDir !== paths.dataDir) {
     const disk = loadJson(paths.historyIndexFile, null);
     if (disk && disk.version === INDEX_VERSION && disk.entries && typeof disk.entries === 'object') {
-      memoryIndex = { version: INDEX_VERSION, dataDir: paths.dataDir, entries: disk.entries };
+      memoryIndex = {
+        version: INDEX_VERSION,
+        dataDir: paths.dataDir,
+        pricing_fingerprint: String(disk.pricing_fingerprint || ''),
+        entries: disk.entries,
+      };
     } else {
-      memoryIndex = { version: INDEX_VERSION, dataDir: paths.dataDir, entries: {} };
+      memoryIndex = {
+        version: INDEX_VERSION,
+        dataDir: paths.dataDir,
+        pricing_fingerprint: '',
+        entries: {},
+      };
     }
   }
 
   const discovered = discoverAllTranscripts(paths);
-  let dirty = false;
+  let dirty = memoryIndex.pricing_fingerprint !== pricingFp;
   let scannedCount = 0;
 
   // Prune deleted sessions
@@ -193,9 +205,11 @@ export async function syncHistoryIndex(options = {}) {
     const [sessionId, info] = entriesArr[i];
     const stamp = `${info.mtimeMs}:${info.size}`;
     const prev = memoryIndex.entries[sessionId];
-    if (!prev || prev.stamp !== stamp) {
+    const pricingStale = !prev || prev.pricing_fingerprint !== pricingFp;
+    if (!prev || prev.stamp !== stamp || pricingStale) {
       const summary = summarizeTranscriptEntry(sessionId, info, paths, dynamicModelMap);
       if (summary) {
+        summary.pricing_fingerprint = pricingFp;
         memoryIndex.entries[sessionId] = summary;
         dirty = true;
         scannedCount += 1;
@@ -206,10 +220,13 @@ export async function syncHistoryIndex(options = {}) {
     }
   }
 
+  memoryIndex.pricing_fingerprint = pricingFp;
+
   if (dirty) {
     try {
       writeJsonAtomicSync(paths.historyIndexFile, {
         version: INDEX_VERSION,
+        pricing_fingerprint: pricingFp,
         updated_at: new Date().toISOString(),
         entries: memoryIndex.entries,
       });

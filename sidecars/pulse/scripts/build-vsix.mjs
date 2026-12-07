@@ -219,14 +219,21 @@ export function buildVsixPackage() {
 </Types>
 `;
 
+  const tags = Array.isArray(extPkg.keywords) && extPkg.keywords.length
+    ? extPkg.keywords.join(',')
+    : 'antigravity,tokens,analytics,cost,quota,optimizer';
+  const categories = Array.isArray(extPkg.categories) && extPkg.categories.length
+    ? extPkg.categories.join(',')
+    : 'Other';
+
   const vsixManifestXml = `<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
     <Identity Language="en-US" Id="${escapeXml(extPkg.name)}" Version="${escapeXml(version)}" Publisher="${escapeXml(extPkg.publisher)}" />
     <DisplayName>${escapeXml(extPkg.displayName)}</DisplayName>
     <Description xml:space="preserve">${escapeXml(extPkg.description)}</Description>
-    <Tags>antigravity,tokens,analytics,cost,quota,optimizer</Tags>
-    <Categories>Other</Categories>
+    <Tags>${escapeXml(tags)}</Tags>
+    <Categories>${escapeXml(categories)}</Categories>
     <Icon>extension/media/icon.png</Icon>
   </Metadata>
   <Installation>

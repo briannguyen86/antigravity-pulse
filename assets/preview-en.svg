@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" width="920" height="560" role="img" aria-label="Antigravity Pulse Dashboard Preview">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="920" height="560" rx="18" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Top Chrome -->
+  <rect x="16" y="16" width="888" height="54" rx="12" fill="#131c31" stroke="#24324a"/>
+  <rect x="28" y="29" width="28" height="28" rx="8" fill="url(#brandGrad)"/>
+  <path d="M34 43h4l2.5-6 3.5 11 3-7 2 2h3" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="66" y="41" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="14" font-weight="700">Antigravity Pulse</text>
+  <circle cx="70" cy="54" r="3.5" fill="#22c55e"/>
+  <text x="79" y="57.5" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">Live Hub · Google AI Pro</text>
+
+  <!-- Tabs -->
+  <rect x="290" y="27" width="70" height="30" rx="8" fill="#0ea5e9"/>
+  <text x="325" y="46" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="700">Session</text>
+  <text x="394" y="46" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="600">Quota</text>
+  <text x="454" y="46" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="600">History</text>
+  <text x="518" y="46" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="600">Optimize</text>
+  <text x="582" y="46" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="600">Settings</text>
+
+  <!-- Top Actions -->
+  <rect x="700" y="29" width="84" height="28" rx="14" fill="#2a2117" stroke="#f59e0b" stroke-opacity="0.5"/>
+  <text x="742" y="47" text-anchor="middle" fill="#fbbf24" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="700">☕ Support</text>
+  <rect x="794" y="29" width="52" height="28" rx="8" fill="#1e293b" stroke="#334155"/>
+  <text x="820" y="47" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="700">EN ▾</text>
+  <rect x="856" y="29" width="32" height="28" rx="8" fill="#1e293b" stroke="#334155"/>
+  <text x="872" y="47" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">↻</text>
+
+  <!-- Optimum Score Card -->
+  <rect x="16" y="84" width="888" height="92" rx="12" fill="#131c31" stroke="#24324a"/>
+  <circle cx="62" cy="130" r="26" fill="none" stroke="#1e293b" stroke-width="6"/>
+  <circle cx="62" cy="130" r="26" fill="none" stroke="#22c55e" stroke-width="6" stroke-dasharray="152 164" stroke-linecap="round" transform="rotate(-90 62 130)"/>
+  <text x="62" y="136" text-anchor="middle" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="17" font-weight="800">94</text>
+  <text x="106" y="112" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13.5" font-weight="700">Session Optimum Score</text>
+  <rect x="272" y="96" width="76" height="22" rx="11" fill="#143326" stroke="#22c55e" stroke-opacity="0.45"/>
+  <text x="310" y="111" text-anchor="middle" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="700">Continue</text>
+  <text x="106" y="135" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5">Context 68.4K (34% of 200K); strong cache hit (89.4%, +3.2K new/step); marginal cost $0.042 vs mean $0.039.</text>
+  <rect x="106" y="144" width="128" height="22" rx="7" fill="#0ea5e9"/>
+  <text x="170" y="159" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="700">Smart Handoff</text>
+  <rect x="242" y="144" width="104" height="22" rx="7" fill="#1e293b" stroke="#334155"/>
+  <text x="294" y="159" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">/token-saver</text>
+
+  <!-- 4 KPI Cards -->
+  <rect x="16" y="190" width="212" height="82" rx="11" fill="#131c31" stroke="#24324a"/>
+  <text x="30" y="212" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">ESTIMATED COST</text>
+  <text x="30" y="238" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="800">$1.24</text>
+  <text x="30" y="258" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">€1.14 · $0.155 / turn</text>
+
+  <rect x="241" y="190" width="212" height="82" rx="11" fill="#131c31" stroke="#24324a"/>
+  <text x="255" y="212" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">CACHE SAVED</text>
+  <text x="255" y="238" fill="#22d3ee" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="800">$4.82</text>
+  <text x="255" y="258" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">Hit rate: 89.4% (1.84M)</text>
+
+  <rect x="466" y="190" width="212" height="82" rx="11" fill="#131c31" stroke="#24324a"/>
+  <text x="480" y="212" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">CURRENT CONTEXT</text>
+  <text x="480" y="238" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="800">68.4K</text>
+  <rect x="480" y="246" width="184" height="5" rx="2.5" fill="#1e293b"/>
+  <rect x="480" y="246" width="64" height="5" rx="2.5" fill="#22c55e"/>
+  <text x="480" y="263" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5">34% / 200K · Peak: 72.1K</text>
+
+  <rect x="691" y="190" width="213" height="82" rx="11" fill="#131c31" stroke="#24324a"/>
+  <text x="705" y="212" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">SPEED &amp; TTFT</text>
+  <text x="705" y="238" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="20" font-weight="800">92.4 tok/s</text>
+  <text x="705" y="258" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">TTFT 0.42s · Latest 98.1</text>
+
+  <!-- Left Panel: Quota Burn-Rate & Budget -->
+  <rect x="16" y="286" width="437" height="254" rx="12" fill="#131c31" stroke="#24324a"/>
+  <text x="32" y="311" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" font-weight="700">Live Quota Burn-Rate &amp; Spending Budget</text>
+
+  <!-- Proactive alert banner -->
+  <rect x="32" y="324" width="405" height="44" rx="8" fill="#2c1d12" stroke="#f59e0b" stroke-opacity="0.55"/>
+  <text x="44" y="342" fill="#fbbf24" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="700">⚠ Claude &amp; GPT (5h) projected to exhaust in ~42m (before reset)</text>
+  <text x="44" y="358" fill="#cbd5e1" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5">💡 Tip: switch to Gemini 4 Hydrogen (~60% lower cost)</text>
+
+  <!-- Pool 5h bar -->
+  <text x="32" y="392" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="600">Gemini Models · 5h Window</text>
+  <text x="437" y="392" text-anchor="end" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="700">82% remaining · ~9.5%/h</text>
+  <rect x="32" y="400" width="405" height="6" rx="3" fill="#1e293b"/>
+  <rect x="32" y="400" width="332" height="6" rx="3" fill="#22c55e"/>
+  <text x="32" y="421" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5">Exhausts in ~8h 38m · Safe past reset (3h 20m)</text>
+
+  <!-- Budget box -->
+  <rect x="32" y="438" width="405" height="86" rx="9" fill="#0f172a" stroke="#24324a"/>
+  <text x="46" y="458" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="700">Daily Budget</text>
+  <rect x="348" y="444" width="76" height="19" rx="9.5" fill="#143326" stroke="#22c55e" stroke-opacity="0.45"/>
+  <text x="386" y="457" text-anchor="middle" fill="#4ade80" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10" font-weight="700">On track (32%)</text>
+  <text x="46" y="480" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" font-weight="700">$3.20 <tspan fill="#94a3b8" font-weight="500">/ $10.00</tspan></text>
+  <rect x="46" y="490" width="377" height="6" rx="3" fill="#1e293b"/>
+  <rect x="46" y="490" width="121" height="6" rx="3" fill="#22c55e"/>
+  <text x="46" y="512" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5">Remaining: $6.80 · Projected: $6.40</text>
+
+  <!-- Right Panel: Token Chart & 1-Click Optimizer -->
+  <rect x="467" y="286" width="437" height="254" rx="12" fill="#131c31" stroke="#24324a"/>
+  <text x="483" y="311" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" font-weight="700">Step Token Breakdown &amp; 1-Click Optimizer</text>
+
+  <!-- Mini stacked chart -->
+  <rect x="483" y="324" width="405" height="94" rx="8" fill="#0f172a" stroke="#24324a"/>
+  <rect x="505" y="368" width="24" height="36" rx="3" fill="#0284c7"/>
+  <rect x="505" y="358" width="24" height="10" rx="2" fill="#f59e0b"/>
+  <rect x="545" y="352" width="24" height="52" rx="3" fill="#0284c7"/>
+  <rect x="545" y="344" width="24" height="8" rx="2" fill="#f59e0b"/>
+  <rect x="585" y="346" width="24" height="58" rx="3" fill="#0284c7"/>
+  <rect x="585" y="336" width="24" height="10" rx="2" fill="#22c55e"/>
+  <rect x="625" y="340" width="24" height="64" rx="3" fill="#0284c7"/>
+  <rect x="625" y="331" width="24" height="9" rx="2" fill="#f59e0b"/>
+  <rect x="665" y="336" width="24" height="68" rx="3" fill="#0284c7"/>
+  <rect x="705" y="334" width="24" height="70" rx="3" fill="#0284c7"/>
+  <rect x="745" y="332" width="24" height="72" rx="3" fill="#0284c7"/>
+  <rect x="785" y="330" width="24" height="74" rx="3" fill="#0284c7"/>
+  <rect x="825" y="329" width="24" height="75" rx="3" fill="#0284c7"/>
+  <path d="M517 382 L557 374 L597 368 L637 360 L677 355 L717 351 L757 347 L797 344 L837 342" fill="none" stroke="#a855f7" stroke-width="2.2"/>
+
+  <!-- 1-Click Shortcuts & Toggles -->
+  <text x="483" y="438" fill="#cbd5e1" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="700">Quick Config Shortcuts &amp; MCP 1-Click Toggles</text>
+  <rect x="483" y="447" width="96" height="26" rx="7" fill="#1e293b" stroke="#334155"/>
+  <text x="531" y="464" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5" font-weight="600">🔌 Plugins</text>
+  <rect x="586" y="447" width="96" height="26" rx="7" fill="#1e293b" stroke="#334155"/>
+  <text x="634" y="464" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5" font-weight="600">🛠 MCP Config</text>
+  <rect x="689" y="447" width="96" height="26" rx="7" fill="#1e293b" stroke="#334155"/>
+  <text x="737" y="464" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5" font-weight="600">📁 Skills</text>
+  <rect x="792" y="447" width="96" height="26" rx="7" fill="#1e293b" stroke="#334155"/>
+  <text x="840" y="464" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5" font-weight="600">📜 Rules</text>
+
+  <rect x="483" y="486" width="84" height="26" rx="13" fill="#143326" stroke="#22c55e" stroke-opacity="0.5"/>
+  <circle cx="497" cy="499" r="4" fill="#22c55e"/>
+  <text x="531" y="503" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">github</text>
+
+  <rect x="575" y="486" width="128" height="26" rx="13" fill="#143326" stroke="#22c55e" stroke-opacity="0.5"/>
+  <circle cx="589" cy="499" r="4" fill="#22c55e"/>
+  <text x="645" y="503" text-anchor="middle" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">chrome-devtools</text>
+
+  <rect x="711" y="486" width="106" height="26" rx="13" fill="#1e293b" stroke="#334155"/>
+  <circle cx="725" cy="499" r="4" fill="#64748b"/>
+  <text x="769" y="503" text-anchor="middle" fill="#94a3b8" text-decoration="line-through" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">playwright</text>
+</svg>

@@ -2,6 +2,18 @@
 
 All notable changes to **Antigravity Pulse** are documented in this file.
 
+## [1.1.0] - 2026-12-07
+
+### Added
+- **System Locale Auto-Detection & Multi-Currency Support**: Automatically selects interface language and currency on first launch (`en`/`ja`/`ko`/`zh`/`es` + clean `USD` globally; `vi` + `USD & VND` in Vietnam) and adds configurable local currency conversion for **`EUR (€)`**, **`GBP (£)`**, **`JPY (¥)`**, **`KRW (₩)`**, **`CNY (CN¥)`**, and **`VND (₫)`** across Settings, Dashboard, IDE Status Bar, CLI Digest, and CSV/Markdown exports.
+- **Quota Burn-Rate Forecast & Daily/Monthly Budgets**: Records hashed, secret-free quota samples (`quota-samples.json`) to compute EMA burn-rate (`%/h`) and depletion ETA before quota reset, suggests lighter model switches, tracks daily/monthly spending budgets with projections, and fires proactive alerts across Web UI, CLI Digest (`⚠`), and IDE Status Bar (`statusBarItem.warningBackground` / `errorBackground`).
+- **1-Click Config Shortcuts & Plugin/MCP Toggles (`Optimize`)**: Adds 4 whitelisted quick-open buttons (`Plugins`, `MCP`, `Skills`, `Global Rules`) opening directly in the IDE Editor or OS Explorer, plus 1-click enable/disable toggles for Plugins (`config.json`) and deduplicated symlink-aware MCP Servers (`mcp_config.json`) without ever exposing `env`/secrets.
+- **International Marketplace & CI/Release Readiness**: Added `assets/preview-en.svg`, GitHub Actions cross-OS CI + tagged Release workflow (`.github/workflows/ci-release.yml`), and full Open VSX / VS Code Marketplace metadata in `vscode-extension/package.json`.
+
+### Fixed
+- **Large Sessions, Incremental Parsing & Pricing Cache**: Raised transcript cap to 256 MB for both `transcript.jsonl` and `transcript_full.jsonl`, implemented 256 KB chunked incremental byte-offset parsing, invalidated `history-index.json` automatically when `pricing-catalog.json` changes (SHA-1 fingerprint), added 15s cooldown on empty-email hub re-probes, and matched `ide-webview` sessions to the active IDE workspace.
+- **100% Internationalized Chrome & Prompts**: Localized `plugin.json`, `sidecar.json`, `index.template.html`, `standalone.mjs` token auth page (`Accept-Language`), and IDE notifications across all 6 languages.
+
 ## [1.0.2] - 2026-12-04
 
 ### Fixed

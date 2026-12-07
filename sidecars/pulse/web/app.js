@@ -31,7 +31,56 @@ const LOCALE_MAP = {
   es: 'es-ES',
 };
 
-const DEFAULT_SUPPORT_URL = 'https://github.com/antigravity-pulse/antigravity-pulse#support';
+const DEFAULT_SUPPORT_URL = 'https://github.com/briannguyen86/antigravity-pulse#support';
+
+const CURRENCY_PRESETS = {
+  VND: { code: 'VND', label: 'VND (₫)', symbol: '₫', pos: 'suffix', decimals: 0, defaultRate: 25500, minRate: 1000, maxRate: 200000, locale: 'vi-VN' },
+  EUR: { code: 'EUR', label: 'EUR (€)', symbol: '€', pos: 'prefix', decimals: 2, defaultRate: 0.92, minRate: 0.01, maxRate: 50, locale: 'de-DE' },
+  GBP: { code: 'GBP', label: 'GBP (£)', symbol: '£', pos: 'prefix', decimals: 2, defaultRate: 0.79, minRate: 0.01, maxRate: 50, locale: 'en-GB' },
+  JPY: { code: 'JPY', label: 'JPY (¥)', symbol: '¥', pos: 'prefix', decimals: 0, defaultRate: 155, minRate: 1, maxRate: 5000, locale: 'ja-JP' },
+  KRW: { code: 'KRW', label: 'KRW (₩)', symbol: '₩', pos: 'prefix', decimals: 0, defaultRate: 1400, minRate: 10, maxRate: 50000, locale: 'ko-KR' },
+  CNY: { code: 'CNY', label: 'CNY (CN¥)', symbol: 'CN¥', pos: 'prefix', decimals: 2, defaultRate: 7.25, minRate: 0.1, maxRate: 500, locale: 'zh-CN' },
+};
+
+function defaultLocalForLang(lang) {
+  if (lang === 'vi') return 'VND';
+  if (lang === 'ja') return 'JPY';
+  if (lang === 'ko') return 'KRW';
+  if (lang === 'zh') return 'CNY';
+  return 'EUR';
+}
+
+function detectBrowserDefaults() {
+  let raw = '';
+  let tz = '';
+  try {
+    raw = String(
+      (typeof navigator !== 'undefined' && ((navigator.languages && navigator.languages[0]) || navigator.language)) || ''
+    );
+  } catch {
+    raw = '';
+  }
+  try {
+    tz = String((Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '').toLowerCase();
+  } catch {
+    tz = '';
+  }
+  const primary = raw.split(/[-_]/)[0].trim().toLowerCase();
+  const supported = ['vi', 'en', 'zh', 'ja', 'ko', 'es'];
+  let lang = supported.includes(primary) ? primary : 'en';
+  if (lang === 'en' && (tz === 'asia/saigon' || tz === 'asia/ho_chi_minh')) {
+    lang = 'vi';
+  }
+  const localCurrency = defaultLocalForLang(lang);
+  return {
+    language: lang,
+    currency: lang === 'vi' ? 'BOTH' : 'USD',
+    localCurrency,
+    fxRate: CURRENCY_PRESETS[localCurrency].defaultRate,
+  };
+}
+
+const initialDefaults = detectBrowserDefaults();
 
 const state = {
   activeTab: 'session',
@@ -39,13 +88,19 @@ const state = {
   historyRange: '7d',
   selectedSessionId: hostConversationId,
   settings: {
-    language: 'vi',
-    currency: 'BOTH',
+    language: initialDefaults.language,
+    currency: initialDefaults.currency,
+    localCurrency: initialDefaults.localCurrency,
+    fxRate: initialDefaults.fxRate,
     usdToVnd: 25500,
     ctxCritMode: 'auto',
     pollIntervalMs: 3000,
     showTokenChartLine: true,
     supportUrl: '',
+    dailyBudgetUsd: 0,
+    monthlyBudgetUsd: 0,
+    budgetWarnPct: 80,
+    proactiveAlerts: true,
   },
   health: null,
   sessionReport: null,
@@ -63,6 +118,8 @@ const state = {
   identityKey: null,
   accountEpoch: 0,
   polling: false,
+  pollCount: 0,
+  seenAlertKeys: new Set(),
   seq: { session: 0, quota: 0, history: 0, audit: 0 },
   lastSessionSig: '',
   lastQuotaSig: '',
@@ -93,7 +150,7 @@ const els = {
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 function t() {
-  return DICT[state.settings.language] || DICT.vi || {};
+  return DICT[state.settings.language] || DICT.en || DICT.vi || {};
 }
 
 function num(v, fallback = 0) {
@@ -125,6 +182,32 @@ function fmtUsd(v) {
   return `$${n.toFixed(4)}`;
 }
 
+function fmtLocal(usd, fallbackVndRate = state.settings.usdToVnd, overrideCode = null, overrideRate = null) {
+  const rawCode = String(
+    overrideCode || (state.settings.currency === 'VND' ? 'VND' : state.settings.localCurrency) || 'VND'
+  ).toUpperCase();
+  const preset = CURRENCY_PRESETS[rawCode] || CURRENCY_PRESETS.VND;
+  const candidate = overrideRate ?? (rawCode === 'VND' ? (state.settings.localCurrency === 'VND' ? state.settings.fxRate : fallbackVndRate) : state.settings.fxRate);
+  const rNum = Number(candidate);
+  const rate = Number.isFinite(rNum) && rNum >= preset.minRate && rNum <= preset.maxRate ? rNum : preset.defaultRate;
+  const val = Math.max(0, num(usd)) * rate;
+
+  let numStr;
+  if (preset.decimals === 0) {
+    numStr = Math.round(val).toLocaleString(preset.locale);
+  } else if (val > 0 && val < 0.01) {
+    numStr = val.toFixed(4);
+  } else if (val > 0 && val < 1) {
+    numStr = val.toFixed(3);
+  } else {
+    numStr = val.toLocaleString(preset.locale, {
+      minimumFractionDigits: preset.decimals,
+      maximumFractionDigits: preset.decimals,
+    });
+  }
+  return preset.pos === 'suffix' ? `${numStr}\u00A0${preset.symbol}` : `${preset.symbol}${numStr}`;
+}
+
 function fmtVnd(usd, rate) {
   const vnd = Math.round(num(usd) * num(rate, 25500));
   return `${vnd.toLocaleString('vi-VN')}\u00A0₫`;
@@ -132,20 +215,20 @@ function fmtVnd(usd, rate) {
 
 function fmtMoney(usd, rate = state.settings.usdToVnd) {
   const mode = state.settings.currency;
-  if (mode === 'VND') return fmtVnd(usd, rate);
+  if (mode === 'LOCAL' || mode === 'VND') return fmtLocal(usd, rate);
   if (mode === 'USD') return fmtUsd(usd);
-  return `${fmtUsd(usd)} · ${fmtVnd(usd, rate)}`;
+  return `${fmtUsd(usd)} · ${fmtLocal(usd, rate)}`;
 }
 
 function fmtMoneyPrimary(usd, rate = state.settings.usdToVnd) {
   const mode = state.settings.currency;
-  if (mode === 'VND') return fmtVnd(usd, rate);
+  if (mode === 'LOCAL' || mode === 'VND') return fmtLocal(usd, rate);
   return fmtUsd(usd);
 }
 
 function fmtMoneySecondary(usd, rate = state.settings.usdToVnd) {
   const mode = state.settings.currency;
-  if (mode === 'BOTH') return fmtVnd(usd, rate);
+  if (mode === 'BOTH') return fmtLocal(usd, rate);
   return '';
 }
 
@@ -780,8 +863,18 @@ function renderSessionTab() {
     `;
   }
 
+  const activeAlerts = Array.isArray(state.quotaReport?.alerts) ? state.quotaReport.alerts : [];
+  const topSessionAlert = !viewingOldBanner ? activeAlerts[0] : null;
+  const proactiveBanner = topSessionAlert ? `
+    <div class="alert-card ${topSessionAlert.severity === 'critical' ? 'critical' : 'warn'}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <span>⚠ ${esc(topSessionAlert.message)}</span>
+      <button type="button" id="btnJumpQuotaAlert" class="btn-pill">${esc(tr.tabs.quota)}</button>
+    </div>
+  ` : '';
+
   panel.innerHTML = `
     ${viewingOldBanner}
+    ${proactiveBanner}
     <div class="sess-hdr">
       <h2 class="sess-title">${esc(r.title)}</h2>
       <div class="sess-subrow">
@@ -880,6 +973,9 @@ function bindSessionEvents(panel, report = null) {
     state.selectedSessionId = hostConversationId;
     resetSessionScopedState();
     void loadSession(true);
+  });
+  panel.querySelector('#btnJumpQuotaAlert')?.addEventListener('click', () => {
+    switchTab('quota');
   });
 
   if (!report) return;
@@ -1126,6 +1222,88 @@ function renderQuotaTab() {
     `;
   };
 
+  const renderPoolForecast = (p) => {
+    const fc = p.forecast;
+    if (!fc) return '';
+    let cls = '';
+    let mainTxt = tr.burnIdle;
+    if (fc.status === 'exhausted') {
+      cls = 'critical';
+      mainTxt = `${tr.burnExhausted}${fc.reset_in_sec > 0 ? ` · ${tr.resetIn} ${fmtCountdown(fc.reset_in_sec)}` : ''}`;
+    } else if (fc.burn_rate_pct_per_hour > 0 && fc.eta_exhaust_sec !== null) {
+      cls = fc.severity === 'critical' ? 'critical' : fc.will_exhaust_before_reset ? 'warn' : 'safe';
+      const etaTxt = `${tr.burnEtaPrefix}${fmtCountdown(fc.eta_exhaust_sec)}`;
+      const vsReset = fc.will_exhaust_before_reset && fc.margin_before_reset_sec > 0
+        ? ` (${fmtCountdown(fc.margin_before_reset_sec)} ${tr.burnEarlierPrefix})`
+        : ` · ${tr.burnSafe}`;
+      mainTxt = `${etaTxt}${vsReset}`;
+    }
+    const rateTxt = fc.burn_rate_pct_per_hour > 0 ? `${fc.burn_rate_pct_per_hour}%/h` : '';
+    const tipHtml = fc.switch_hint ? `<div class="switch-tip">💡 ${esc(fc.switch_hint)}</div>` : '';
+    return `
+      <div class="burn-line ${cls}">
+        <span>${esc(mainTxt)}</span>
+        ${rateTxt ? `<span class="num">${esc(tr.burnRateLabel)}: <strong>${esc(rateTxt)}</strong></span>` : ''}
+      </div>
+      ${tipHtml}
+    `;
+  };
+
+  const alerts = Array.isArray(q.alerts) ? q.alerts : [];
+  const alertsHtml = alerts.length > 0 ? `
+    <div class="alert-stack" role="region" aria-label="${esc(tr.alertsTitle)}">
+      ${alerts.map((al) => `
+        <div class="alert-card ${al.severity === 'critical' ? 'critical' : 'warn'}">
+          <div><strong>⚠</strong> ${esc(al.message)}</div>
+          ${al.switch_hint ? `<div class="alert-tip">💡 ${esc(al.switch_hint)}</div>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+
+  const rate = state.settings.usdToVnd || 25500;
+  const budget = q.budget;
+  const renderBudgetBox = (label, b) => {
+    if (!b || !b.enabled) return '';
+    const pct = Math.min(100, Math.max(0, Number(b.used_pct || 0)));
+    const rawPct = Math.round(Number(b.used_pct || 0));
+    const badgeCls = b.status === 'exceeded' ? 'bad' : b.status === 'warn' ? 'warn' : 'good';
+    const badgeTxt = b.status === 'exceeded' ? tr.budgetExceededBadge : b.status === 'warn' ? tr.budgetWarnBadge : tr.budgetOk;
+    const fillCls = b.status === 'exceeded' ? 'bad' : b.status === 'warn' ? 'warn' : '';
+    return `
+      <div class="budget-box">
+        <div class="budget-hdr">
+          <strong>${esc(label)}</strong>
+          <span class="pill ${badgeCls} num">${esc(badgeTxt)} (${rawPct}%)</span>
+        </div>
+        <div class="num" style="font-size:12px">
+          <strong>${fmtMoneyPrimary(b.spent_usd, rate)}</strong> <span class="dim">/ ${fmtMoneyPrimary(b.budget_usd, rate)}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill ${fillCls}" style="width:${pct}%"></div></div>
+        <div class="budget-meta num">
+          <span>${esc(tr.budgetRemaining)}: ${fmtMoneyPrimary(b.remaining_usd, rate)}</span>
+          ${b.projected_usd != null ? `<span>${esc(tr.budgetProjected)}: ${fmtMoneyPrimary(b.projected_usd, rate)}</span>` : ''}
+        </div>
+      </div>
+    `;
+  };
+
+  const hasAnyBudget = Boolean(budget?.daily?.enabled || budget?.monthly?.enabled);
+  const budgetCardHtml = budget ? `
+    <div class="card budget-card">
+      <div class="pool-hdr" style="margin-bottom:${hasAnyBudget ? 8 : 4}px">
+        <strong>${esc(tr.budgetTitle)}</strong>
+        <button type="button" id="btnOpenBudgetSettings" class="btn-pill">${esc(tr.budgetConfigureBtn)}</button>
+      </div>
+      ${hasAnyBudget ? `
+        <div class="budget-grid">
+          ${renderBudgetBox(tr.budgetDaily, budget.daily)}
+          ${renderBudgetBox(tr.budgetMonthly, budget.monthly)}
+        </div>
+      ` : `<div class="dim" style="font-size:11.5px;line-height:1.45">${esc(tr.budgetNotSet)}</div>`}
+    </div>
+  ` : '';
+
   const poolsHtml = (q.pools || []).map((p) => `
     <div class="pool-card">
       <div class="pool-hdr">
@@ -1134,6 +1312,7 @@ function renderQuotaTab() {
       </div>
       ${poolBar(tr.quota5h, p.bucket_5h)}
       ${poolBar(tr.quotaWeekly, p.bucket_weekly)}
+      ${renderPoolForecast(p)}
       ${p.models?.length ? `<div class="meta-row" style="margin-top:8px">${p.models.map((m) => `<span class="pill">${esc(m)}</span>`).join('')}</div>` : ''}
     </div>
   `).join('');
@@ -1153,8 +1332,10 @@ function renderQuotaTab() {
   `).join('');
 
   panel.innerHTML = `
+    ${alertsHtml}
     ${notice}
     ${accountBar}
+    ${budgetCardHtml}
     <h3 class="section-title" style="margin:4px 0 8px">${esc(tr.quotaTitle)}</h3>
     ${poolsHtml || `<div class="empty-box">${esc(tr.quotaOffline)}</div>`}
     ${modelRows ? `
@@ -1181,6 +1362,9 @@ function renderQuotaTab() {
     } else {
       showToast(tr.ideAccountHint);
     }
+  });
+  panel.querySelector('#btnOpenBudgetSettings')?.addEventListener('click', () => {
+    switchTab('settings');
   });
   panel.querySelector('#btnQuotaRefresh')?.addEventListener('click', () => void loadQuota(true, true));
   panel.querySelectorAll('[data-select-hub]').forEach((btn) => {
@@ -1407,14 +1591,20 @@ function renderSettingsTab() {
         <div class="field">
           <label for="setCurrency">${esc(tr.setCurrency)}</label>
           <select id="setCurrency" name="currency">
-            <option value="BOTH" ${s.currency === 'BOTH' ? 'selected' : ''}>${esc(tr.setCurrencyBoth)}</option>
-            <option value="VND" ${s.currency === 'VND' ? 'selected' : ''}>${esc(tr.setCurrencyVnd)}</option>
             <option value="USD" ${s.currency === 'USD' ? 'selected' : ''}>${esc(tr.setCurrencyUsd)}</option>
+            <option value="BOTH" ${s.currency === 'BOTH' ? 'selected' : ''}>${esc(tr.setCurrencyBoth)}</option>
+            <option value="LOCAL" ${s.currency === 'LOCAL' || s.currency === 'VND' ? 'selected' : ''}>${esc(tr.setCurrencyVnd)}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setLocalCurrency">${esc(tr.setLocalCurrency)}</label>
+          <select id="setLocalCurrency" name="localCurrency">
+            ${Object.values(CURRENCY_PRESETS).map((p) => `<option value="${esc(p.code)}" ${(s.currency === 'VND' ? 'VND' : (s.localCurrency || 'EUR')) === p.code ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
           <label for="setRate">${esc(tr.setRate)}</label>
-          <input id="setRate" name="usdToVnd" type="number" min="1000" max="200000" step="100" value="${esc(s.usdToVnd)}" />
+          <input id="setRate" name="fxRate" type="number" min="0.01" max="200000" step="any" value="${esc(s.localCurrency === 'VND' ? (s.fxRate || s.usdToVnd) : (s.fxRate ?? 0.92))}" />
         </div>
         <div class="field">
           <label for="setCtxMode">${esc(tr.setCtxMode)}</label>
@@ -1438,6 +1628,27 @@ function renderSettingsTab() {
           <input id="setSupportUrl" name="supportUrl" type="url" placeholder="https://buymeacoffee.com/..." value="${esc(s.supportUrl || '')}" />
           <span class="field-hint">${esc(tr.setSupportUrlHint)}</span>
         </div>
+        <div class="field" style="padding-top:6px;border-top:1px solid var(--line)">
+          <strong style="font-size:12px">${esc(tr.setBudgetSection)}</strong>
+        </div>
+        <div class="field">
+          <label for="setDailyBudget">${esc(tr.setDailyBudget)}</label>
+          <input id="setDailyBudget" name="dailyBudgetUsd" type="number" min="0" max="100000" step="0.5" value="${esc(s.dailyBudgetUsd ?? 0)}" />
+          <span class="field-sub num" id="dailyBudgetVnd">${Number(s.dailyBudgetUsd) > 0 ? `≈ ${fmtLocal(Number(s.dailyBudgetUsd), s.usdToVnd)}` : ''}</span>
+        </div>
+        <div class="field">
+          <label for="setMonthlyBudget">${esc(tr.setMonthlyBudget)}</label>
+          <input id="setMonthlyBudget" name="monthlyBudgetUsd" type="number" min="0" max="1000000" step="1" value="${esc(s.monthlyBudgetUsd ?? 0)}" />
+          <span class="field-sub num" id="monthlyBudgetVnd">${Number(s.monthlyBudgetUsd) > 0 ? `≈ ${fmtLocal(Number(s.monthlyBudgetUsd), s.usdToVnd)}` : ''}</span>
+        </div>
+        <div class="field">
+          <label for="setBudgetWarnPct">${esc(tr.setBudgetWarnPct)}</label>
+          <input id="setBudgetWarnPct" name="budgetWarnPct" type="number" min="50" max="99" step="1" value="${esc(s.budgetWarnPct ?? 80)}" />
+        </div>
+        <label class="check-row">
+          <input type="checkbox" name="proactiveAlerts" ${s.proactiveAlerts !== false ? 'checked' : ''} />
+          <span>${esc(tr.setProactiveAlerts)}</span>
+        </label>
         <label class="check-row">
           <input type="checkbox" name="showTokenChartLine" ${s.showTokenChartLine ? 'checked' : ''} />
           <span>${esc(tr.setChartLine)}</span>
@@ -1468,22 +1679,54 @@ function renderSettingsTab() {
     void openExternalUrl(resolveSupportUrl());
   });
 
+  const updateBudgetPreview = () => {
+    const codeNow = String(panel.querySelector('#setLocalCurrency')?.value || s.localCurrency || 'EUR');
+    const rateNow = Number(panel.querySelector('#setRate')?.value || CURRENCY_PRESETS[codeNow]?.defaultRate || 1);
+    const dVal = Number(panel.querySelector('#setDailyBudget')?.value || 0);
+    const mVal = Number(panel.querySelector('#setMonthlyBudget')?.value || 0);
+    const dEl = panel.querySelector('#dailyBudgetVnd');
+    const mEl = panel.querySelector('#monthlyBudgetVnd');
+    if (dEl) dEl.textContent = dVal > 0 ? `≈ ${fmtLocal(dVal, s.usdToVnd, codeNow, rateNow)}` : '';
+    if (mEl) mEl.textContent = mVal > 0 ? `≈ ${fmtLocal(mVal, s.usdToVnd, codeNow, rateNow)}` : '';
+  };
+  panel.querySelector('#setLocalCurrency')?.addEventListener('change', (e) => {
+    const code = String(e.target.value || 'EUR').toUpperCase();
+    const preset = CURRENCY_PRESETS[code];
+    const rateInput = panel.querySelector('#setRate');
+    if (preset && rateInput) {
+      rateInput.value = String(code === 'VND' ? (s.usdToVnd || preset.defaultRate) : preset.defaultRate);
+    }
+    updateBudgetPreview();
+  });
+  panel.querySelector('#setDailyBudget')?.addEventListener('input', updateBudgetPreview);
+  panel.querySelector('#setMonthlyBudget')?.addEventListener('input', updateBudgetPreview);
+  panel.querySelector('#setRate')?.addEventListener('input', updateBudgetPreview);
+
   panel.querySelector('#settingsForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const localCurrency = String(fd.get('localCurrency') || s.localCurrency || 'EUR').toUpperCase();
+    const fxRate = Number(fd.get('fxRate'));
     const payload = {
       language: fd.get('language'),
       currency: fd.get('currency'),
-      usdToVnd: Number(fd.get('usdToVnd')),
+      localCurrency,
+      fxRate,
+      ...(localCurrency === 'VND' && Number.isFinite(fxRate) ? { usdToVnd: Math.round(fxRate) } : {}),
       ctxCritMode: fd.get('ctxCritMode'),
       pollIntervalMs: Number(fd.get('pollIntervalMs')),
       supportUrl: String(fd.get('supportUrl') || '').trim(),
+      dailyBudgetUsd: Number(fd.get('dailyBudgetUsd') || 0),
+      monthlyBudgetUsd: Number(fd.get('monthlyBudgetUsd') || 0),
+      budgetWarnPct: Number(fd.get('budgetWarnPct') || 80),
+      proactiveAlerts: fd.get('proactiveAlerts') === 'on',
       showTokenChartLine: fd.get('showTokenChartLine') === 'on',
     };
     try {
       const saved = await apiPost('/api/settings', payload);
       if (saved?.error) throw new Error(String(saved.error));
       state.settings = { ...state.settings, ...saved };
+      state.seenAlertKeys.clear();
       restartPollTimer();
       renderChrome();
       await Promise.all([loadSession(true), loadQuota(false)]);
@@ -1535,8 +1778,17 @@ function renderOptimizeTab() {
       </div>
     ` : '';
 
-    const mcpChips = (b.global_mcp_names || []).length
-      ? b.global_mcp_names.map((name) => `<span class="pill">${esc(name)}</span>`).join('')
+    const mcpList = Array.isArray(b.global_mcp_servers) && b.global_mcp_servers.length
+      ? b.global_mcp_servers
+      : (b.global_mcp_names || []).map((name) => ({ name, enabled: true }));
+
+    const mcpChips = mcpList.length
+      ? mcpList.map((srv) => `
+          <button type="button" class="toggle-chip" data-toggle-mcp="${esc(srv.name)}" data-next-enabled="${srv.enabled ? '0' : '1'}" aria-pressed="${Boolean(srv.enabled)}" title="${esc(srv.enabled ? tr.optToggleOff : tr.optToggleOn)}">
+            <span class="toggle-dot" aria-hidden="true"></span>
+            <span class="chip-name">${esc(srv.name)}</span>
+          </button>
+        `).join('')
       : `<span class="dim">—</span>`;
 
     const rulesRows = (b.global_rules_files || []).length
@@ -1547,11 +1799,13 @@ function renderOptimizeTab() {
       .sort((x, y) => (y.estimated_tokens || 0) - (x.estimated_tokens || 0))
       .map((p) => {
         const compCount = (p.skills_count || 0) + (p.rules_count || 0) + (p.agents_count || 0) + (p.mcp_count || 0);
-        const statusPill = `<span class="pill ${p.enabled ? 'model' : ''}" style="margin-left:4px">${esc(p.enabled ? tr.enabled : tr.disabled)}</span>`;
+        const toggleCtrl = p.is_self
+          ? `<span class="pill model" style="margin-left:4px">${esc(tr.optSelfProtected)}</span>`
+          : `<button type="button" class="toggle-btn" data-toggle-plugin="${esc(p.dir || p.name)}" data-next-enabled="${p.enabled ? '0' : '1'}" aria-pressed="${Boolean(p.enabled)}" title="${esc(p.enabled ? tr.optToggleOff : tr.optToggleOn)}" style="margin-left:5px">${esc(p.enabled ? tr.enabled : tr.disabled)}</button>`;
         return `
           <tr>
             <td data-value="${esc(p.display_name || p.name)}">
-              <strong>${esc(p.display_name || p.name)}</strong>${statusPill}
+              <strong>${esc(p.display_name || p.name)}</strong>${toggleCtrl}
             </td>
             <td class="num" data-value="${compCount}">${p.skills_count}S · ${p.rules_count}R · ${p.agents_count}A · ${p.mcp_count}MCP</td>
             <td class="num" data-value="${p.estimated_tokens || 0}"><strong>~${fmtTok(p.estimated_tokens || 0)}</strong></td>
@@ -1559,6 +1813,19 @@ function renderOptimizeTab() {
         `;
       })
       .join('');
+
+    const shortcutsCard = `
+      <div class="card" style="margin-bottom:10px">
+        <div style="font-size:11.5px;font-weight:700;margin-bottom:4px">${esc(tr.optShortcutsTitle)}</div>
+        <div class="dim" style="font-size:11px;line-height:1.4;margin-bottom:8px">${esc(tr.optToggleHint)}</div>
+        <div class="shortcut-grid">
+          <button type="button" class="shortcut-btn" data-open-shortcut="plugins">🔌 ${esc(tr.optShortcutPlugins)}</button>
+          <button type="button" class="shortcut-btn" data-open-shortcut="mcp">🛠 ${esc(tr.optShortcutMcp)}</button>
+          <button type="button" class="shortcut-btn" data-open-shortcut="skills">📁 ${esc(tr.optShortcutSkills)}</button>
+          <button type="button" class="shortcut-btn" data-open-shortcut="rules">📜 ${esc(tr.optShortcutRules)}</button>
+        </div>
+      </div>
+    `;
 
     auditBody = `
       <div class="kpi-grid">
@@ -1586,10 +1853,18 @@ function renderOptimizeTab() {
 
       ${recsHtml}
 
+      ${shortcutsCard}
+
       <div class="card" style="margin-bottom:10px">
-        <div style="font-size:11.5px;font-weight:700;margin-bottom:5px">${esc(tr.optMcpTitle)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
+          <span style="font-size:11.5px;font-weight:700">${esc(tr.optMcpTitle)}</span>
+          <button type="button" class="btn-pill" data-open-shortcut="mcp">⚙ ${esc(tr.optShortcutMcp)}</button>
+        </div>
         <div class="meta-row">${mcpChips}</div>
-        <div style="font-size:11.5px;font-weight:700;margin:9px 0 5px">${esc(tr.optRulesTitle)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:9px 0 5px">
+          <span style="font-size:11.5px;font-weight:700">${esc(tr.optRulesTitle)}</span>
+          <button type="button" class="btn-pill" data-open-shortcut="rules">📜 ${esc(tr.optShortcutRules)}</button>
+        </div>
         <div class="meta-row">${rulesRows}</div>
       </div>
 
@@ -1656,6 +1931,63 @@ function renderOptimizeTab() {
   panel.querySelector('#btnRefreshAudit')?.addEventListener('click', () => {
     void loadAudit(true);
   });
+  panel.querySelectorAll('[data-open-shortcut]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = btn.dataset.openShortcut;
+      if (!target) return;
+      btn.disabled = true;
+      try {
+        if (window.sidecar?.openConfigShortcut) {
+          const res = await window.sidecar.openConfigShortcut(target);
+          if (res?.error) throw new Error(String(res.error));
+        } else {
+          const res = await apiPost('/api/audit/open-shortcut', { target });
+          if (res?.error) throw new Error(String(res.error));
+        }
+        showToast(`${tr.optShortcutOpened}: ${target}`);
+      } catch (err) {
+        showToast(err?.message || tr.loadError);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+  panel.querySelectorAll('[data-toggle-plugin]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const plugin = btn.dataset.togglePlugin;
+      const enabled = btn.dataset.nextEnabled === '1';
+      if (!plugin) return;
+      btn.disabled = true;
+      try {
+        const res = await apiPost('/api/audit/toggle-plugin', { plugin, enabled });
+        if (res?.error) throw new Error(String(res.error));
+        if (res?.audit) state.auditReport = res.audit;
+        renderOptimizeTab();
+        showToast(tr.optToggledNote);
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err?.message || tr.loadError);
+      }
+    });
+  });
+  panel.querySelectorAll('[data-toggle-mcp]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const server = btn.dataset.toggleMcp;
+      const enabled = btn.dataset.nextEnabled === '1';
+      if (!server) return;
+      btn.disabled = true;
+      try {
+        const res = await apiPost('/api/audit/toggle-mcp', { server, enabled });
+        if (res?.error) throw new Error(String(res.error));
+        if (res?.audit) state.auditReport = res.audit;
+        renderOptimizeTab();
+        showToast(tr.optToggledNote);
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err?.message || tr.loadError);
+      }
+    });
+  });
   bindSortableTables(panel);
 }
 
@@ -1711,6 +2043,21 @@ async function loadSession(forceRender = false) {
   }
 }
 
+function notifyProactiveAlerts(alerts) {
+  if (state.settings.proactiveAlerts === false) return;
+  const list = Array.isArray(alerts) ? alerts : [];
+  let popped = false;
+  for (const al of list) {
+    if (!al?.alert_key || (al.severity !== 'critical' && al.severity !== 'warn')) continue;
+    if (state.seenAlertKeys.has(al.alert_key)) continue;
+    state.seenAlertKeys.add(al.alert_key);
+    if (!popped) {
+      showToast(`⚠ ${al.message}`);
+      popped = true;
+    }
+  }
+}
+
 async function loadQuota(forceRefresh = false, manual = false) {
   const tr = t();
   const seq = ++state.seq.quota;
@@ -1734,12 +2081,16 @@ async function loadQuota(forceRefresh = false, manual = false) {
         r: p.tightest_remaining_pct,
         b5: p.bucket_5h?.remaining_pct,
         bw: p.bucket_weekly?.remaining_pct,
+        fc: p.forecast ? [p.forecast.status, p.forecast.burn_rate_pct_per_hour, p.forecast.eta_exhaust_sec] : null,
       })),
+      budget: data.budget ? [data.budget.overall_status, data.budget.daily?.spent_usd, data.budget.monthly?.spent_usd] : null,
+      alerts: (data.alerts || []).map((a) => a.alert_key),
       mq: (data.model_quotas || []).map((m) => [m.model_id, m.available, m.remaining_pct]),
     });
     const changed = sig !== state.lastQuotaSig;
     state.lastQuotaSig = manual ? '' : sig;
     state.quotaReport = data;
+    notifyProactiveAlerts(data.alerts);
     renderChrome();
     if (manual) {
       const msg = data.connected && data.account?.email_masked
@@ -1748,6 +2099,7 @@ async function loadQuota(forceRefresh = false, manual = false) {
       showToast(msg);
     }
     if (state.activeTab === 'quota' && (changed || forceRefresh || manual)) renderQuotaTab();
+    else if (state.activeTab === 'session' && changed && data.alerts?.length) renderSessionTab();
   } catch (err) {
     if (manual) showToast(err.message || tr.quotaOffline);
   } finally {
@@ -1849,6 +2201,7 @@ function resetAccountScopedState() {
   state.auditReport = null;
   state.quotaRefreshing = false;
   state.lastQuotaSig = '';
+  state.seenAlertKeys.clear();
   resetSessionScopedState();
 }
 
@@ -1882,10 +2235,17 @@ async function checkAccountIdentity() {
 async function pollTick() {
   if (state.polling || document.hidden) return;
   state.polling = true;
+  state.pollCount += 1;
   try {
     if (await checkAccountIdentity()) return;
-    if (state.activeTab === 'session') await loadSession(false);
-    else if (state.activeTab === 'quota') await loadQuota(false);
+    if (state.activeTab === 'session') {
+      await loadSession(false);
+      if (state.settings.proactiveAlerts !== false && state.pollCount % 3 === 0) {
+        await loadQuota(false);
+      }
+    } else if (state.activeTab === 'quota') {
+      await loadQuota(false);
+    }
   } finally {
     state.polling = false;
   }
@@ -1905,7 +2265,7 @@ function restartPollTimer() {
 els.btnRefresh.addEventListener('click', () => void refreshAll(true));
 els.btnSupport?.addEventListener('click', () => void openExternalUrl(resolveSupportUrl()));
 els.langSelect?.addEventListener('change', async (e) => {
-  const nextLang = String(e.target.value || 'vi');
+  const nextLang = String(e.target.value || 'en');
   try {
     const saved = await apiPost('/api/settings', { language: nextLang });
     if (!saved?.error) state.settings = { ...state.settings, ...saved };

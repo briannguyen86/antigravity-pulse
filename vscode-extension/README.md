@@ -1,8 +1,9 @@
 # Antigravity Pulse for Antigravity IDE / VS Code
 
-Pure **Node.js ESM** (zero external dependencies) token analytics, cost tracker (`USD` / `VND`), Context Breakdown, Smart Handoff, Static Overhead Auditor, and live `Quota Pools` + `tok/s` monitor inside **Antigravity IDE** and **VS Code**.
+Pure **Node.js ESM** (zero external dependencies) real-time token analytics, multi-currency cost tracker (`USD` + `EUR`, `GBP`, `JPY`, `KRW`, `CNY`, `VND`), Quota Burn-Rate Forecast & Budget Alerts, Context Breakdown, Smart Handoff, and 1-Click MCP/Plugin Optimizer inside **Antigravity IDE** and **VS Code**.
 
-- **6 Languages (`vi`, `en`, `zh`, `ja`, `ko`, `es`)**: Full UI, Status Bar tooltips, exports, and Smart Handoff prompts.
-- **Live Status Bar**: Spend, current context size, and 0–100 Optimum Score at a glance.
+- **System Locale Auto-Detection & 6 Languages (`en`, `vi`, `zh`, `ja`, `ko`, `es`)**: Automatically matches your OS/IDE language & currency on first launch (`USD` cleanly by default for international users; `vi` + `USD/VND` for Vietnam).
+- **Live Status Bar + Proactive Alerts**: Spend, context window usage, and Optimum Score with warning/error highlights and toast notifications when quota burn-rate or daily/monthly budget thresholds trigger.
 - **Sidebar & Editor Panel (`Dashboard`)**: 5 responsive tabs (`Session`, `Quota`, `History`, `Optimize`, `Settings`) scanning `~/.gemini/antigravity-ide/brain`, `~/.gemini/antigravity/brain`, and `~/.gemini/antigravity-cli/brain`.
+- **1-Click MCP & Plugin Optimizer**: Open `config.json`, `mcp_config.json`, `skills/`, or `GEMINI.md` directly in the IDE editor and toggle Plugins/MCP servers safely with zero secret exposure.
 - **Open Source (MIT)**: Free forever; customize your `Buy me a coffee` link in **Settings** or `plugin.json`.

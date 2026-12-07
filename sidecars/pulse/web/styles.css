@@ -1205,6 +1205,218 @@ th[aria-sort="descending"] .sort-ind::after {
   color: #ffffff;
 }
 
+/* Proactive Alerts, Burn-Rate Forecast & Budget */
+.alert-stack {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.alert-card {
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.alert-card.warn {
+  background: color-mix(in srgb, var(--amber) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--line));
+}
+
+.alert-card.critical {
+  background: color-mix(in srgb, var(--rose) 13%, var(--surface));
+  border-color: color-mix(in srgb, var(--rose) 52%, var(--line));
+}
+
+.alert-tip {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.budget-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+@container shell (min-width: 440px) {
+  .budget-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.budget-box {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+
+.budget-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+}
+
+.budget-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--dim);
+  flex-wrap: wrap;
+}
+
+.burn-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--line);
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.burn-line.warn {
+  color: var(--amber);
+}
+
+.burn-line.critical {
+  color: var(--rose);
+  font-weight: 600;
+}
+
+.burn-line.safe {
+  color: var(--green);
+}
+
+.switch-tip {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+
+.pill.warn {
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+  color: var(--amber);
+}
+
+.pill.bad {
+  background: color-mix(in srgb, var(--rose) 16%, transparent);
+  border-color: color-mix(in srgb, var(--rose) 48%, transparent);
+  color: var(--rose);
+}
+
+.pill.good {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  border-color: color-mix(in srgb, var(--green) 42%, transparent);
+  color: var(--green);
+}
+
+.field-sub {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+/* Optimize Shortcuts & Quick Toggles */
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@container shell (min-width: 520px) {
+  .shortcut-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.shortcut-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  color: var(--dim);
+}
+
+.toggle-chip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--green) 42%, var(--line));
+  color: var(--fg);
+}
+
+.toggle-chip[aria-pressed='false'] .chip-name {
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
+.toggle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+  flex: none;
+}
+
+.toggle-chip[aria-pressed='true'] .toggle-dot {
+  background: var(--green);
+}
+
+.toggle-btn {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.toggle-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--green) 45%, var(--line));
+  color: var(--green);
+}
+
+.toggle-btn[aria-pressed='false'] {
+  background: var(--surface-alt);
+  border-color: var(--line);
+  color: var(--dim);
+}
+
 /* Toast */
 .toast {
   position: fixed;

@@ -1,32 +1,67 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { PRICING_CATALOG_FILE } from './config.mjs';
 
-let catalogCache = {
-  mtimeMs: -1,
-  data: { pricing: {}, placeholders: {} },
-};
+function emptyCatalogCache() {
+  return {
+    catalogFile: '',
+    mtimeMs: -1,
+    size: -1,
+    data: { pricing: {}, placeholders: {}, catalogVersion: 'builtin', fingerprint: 'builtin' },
+  };
+}
 
-export function loadPricingCatalog(catalogFile = PRICING_CATALOG_FILE) {
-  if (!catalogFile || !existsSync(catalogFile)) {
-    return catalogCache.data;
+let catalogCache = emptyCatalogCache();
+
+export function resolvePricingCatalogFile(overrideFile = '') {
+  const explicit = String(overrideFile || '').trim();
+  if (explicit) return explicit;
+  const fromEnv = String(process.env.ANTIGRAVITY_PULSE_PRICING_FILE || '').trim();
+  if (fromEnv) return fromEnv;
+  return PRICING_CATALOG_FILE;
+}
+
+export function loadPricingCatalog(catalogFile = '') {
+  const targetFile = resolvePricingCatalogFile(catalogFile);
+  if (!targetFile || !existsSync(targetFile)) {
+    return emptyCatalogCache().data;
   }
   try {
-    const st = statSync(catalogFile);
-    if (st.mtimeMs === catalogCache.mtimeMs) {
+    const st = statSync(targetFile);
+    if (
+      targetFile === catalogCache.catalogFile &&
+      st.mtimeMs === catalogCache.mtimeMs &&
+      st.size === catalogCache.size
+    ) {
       return catalogCache.data;
     }
-    const parsed = JSON.parse(readFileSync(catalogFile, 'utf8'));
+    const raw = readFileSync(targetFile, 'utf8');
+    const parsed = JSON.parse(raw);
+    const catalogVersion = String(parsed?.catalogVersion || 'unknown');
+    const fingerprint = createHash('sha1').update(raw, 'utf8').digest('hex').slice(0, 12);
     catalogCache = {
+      catalogFile: targetFile,
       mtimeMs: st.mtimeMs,
+      size: st.size,
       data: {
         pricing: parsed?.pricing && typeof parsed.pricing === 'object' ? parsed.pricing : {},
         placeholders: parsed?.placeholders && typeof parsed.placeholders === 'object' ? parsed.placeholders : {},
+        catalogVersion,
+        fingerprint,
       },
     };
   } catch {
     // keep previous valid catalog on transient read error
   }
   return catalogCache.data;
+}
+
+export function getPricingCatalogFingerprint(catalogFile = '') {
+  return loadPricingCatalog(catalogFile).fingerprint || 'builtin';
+}
+
+export function resetPricingCacheForTest() {
+  catalogCache = emptyCatalogCache();
 }
 
 export function inferModelFamily(modelId = '', label = '', apiProvider = '') {

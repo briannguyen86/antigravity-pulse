@@ -6,7 +6,8 @@
  *
  *   node pulse-cli.mjs digest [--lang vi|en|zh|ja|ko|es] [--en] [--json] [--conversation <uuid>]
  *   node pulse-cli.mjs top [N]            # N most expensive steps
- *   node pulse-cli.mjs quota              # quota pools of the active account
+ *   node pulse-cli.mjs quota              # quota pools + burn-rate forecast
+ *   node pulse-cli.mjs budget             # daily / monthly budget status
  *   node pulse-cli.mjs accounts           # list live hubs/accounts (masked)
  *   node pulse-cli.mjs use <hubId|auto>   # switch account/hub
  *   node pulse-cli.mjs audit              # static overhead, top contributors
@@ -14,7 +15,8 @@
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getRuntimePaths, normalizeLanguage } from '../backend/config.mjs';
+import { detectSystemLanguage, getRuntimePaths, normalizeLanguage } from '../backend/config.mjs';
+import { formatCompactDuration } from '../backend/i18n-backend.mjs';
 import { handleApiRoute } from '../backend/router.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,7 +47,7 @@ export async function runCli(argv = process.argv.slice(2), io = { log: console.l
   const args = parseArgs(argv);
   const paths = getRuntimePaths();
   const ctx = { paths, mode: 'standalone' };
-  const savedLang = (await call('/api/settings', 'GET', {}, ctx))?.language || 'vi';
+  const savedLang = (await call('/api/settings', 'GET', {}, ctx))?.language || detectSystemLanguage();
   const lang = args.lang ? normalizeLanguage(args.lang, savedLang) : savedLang;
   const conv = args.conversation ? { conversationId: args.conversation } : { fallbackLatest: '1' };
 
@@ -69,18 +71,39 @@ export async function runCli(argv = process.argv.slice(2), io = { log: console.l
     if (args.cmd === 'use') {
       q = await call('/api/quota/select', 'POST', { hubId: args.rest[0] || 'auto' }, ctx);
     } else {
-      q = await call('/api/quota', 'GET', { refresh: '1' }, ctx);
+      q = await call('/api/quota', 'GET', { refresh: '1', lang }, ctx);
     }
     if (args.cmd === 'accounts') {
       return io.log((q.available_accounts || [])
         .map((a) => `${a.active ? '*' : ' '} ${a.hub_id}  ${a.email_masked}  ${a.tier_name}  ${(a.workspace_names || []).join(',')}`)
         .join('\n') || 'No live hub.');
     }
+    if (args.json) return io.log(JSON.stringify({ pools: q.pools || [], forecast: q.forecast || null, budget: q.budget || null, alerts: q.alerts || [] }));
     const lines = [`${q.account?.email_masked || 'offline'} · ${q.account?.tier_name || ''}`];
     for (const p of q.pools || []) {
-      lines.push(`${p.pool_label}: 5h ${p.bucket_5h?.remaining_pct ?? '-'}% · week ${p.bucket_weekly?.remaining_pct ?? '-'}%`);
+      const fc = p.forecast;
+      const burnTxt = fc && fc.burn_rate_pct_per_hour > 0 && fc.eta_exhaust_sec
+        ? ` · burn ${fc.burn_rate_pct_per_hour}%/h (ETA ${formatCompactDuration(lang, fc.eta_exhaust_sec)})`
+        : '';
+      lines.push(`${p.pool_label}: 5h ${p.bucket_5h?.remaining_pct ?? '-'}% · week ${p.bucket_weekly?.remaining_pct ?? '-'}%${burnTxt}`);
     }
-    return io.log(args.json ? JSON.stringify(q.pools || []) : lines.join('\n'));
+    for (const a of q.alerts || []) {
+      lines.push(`⚠ ${a.message}${a.switch_hint ? ` ${a.switch_hint}` : ''}`);
+    }
+    return io.log(lines.join('\n'));
+  }
+
+  if (args.cmd === 'budget') {
+    const res = await call('/api/budget', 'GET', { lang }, ctx);
+    if (args.json) return io.log(JSON.stringify(res));
+    const b = res.budget || {};
+    const fmt = (x, label) =>
+      x?.enabled
+        ? `${label}: $${x.spent_usd.toFixed(2)} / $${x.budget_usd.toFixed(2)} (${x.used_pct}%) [${x.status}]`
+        : `${label}: off (spent $${Number(x?.spent_usd || 0).toFixed(2)})`;
+    const lines = [fmt(b.daily, 'Daily'), fmt(b.monthly, 'Monthly')];
+    for (const a of res.alerts || []) lines.push(`⚠ ${a.message}`);
+    return io.log(lines.join('\n'));
   }
 
   if (args.cmd === 'audit') {
@@ -99,7 +122,7 @@ export async function runCli(argv = process.argv.slice(2), io = { log: console.l
     return io.log(h?.prompt || h?.error || 'No handoff available.');
   }
 
-  io.log('Usage: pulse-cli <digest|top|quota|accounts|use|audit|handoff> [--lang vi|en|zh|ja|ko|es] [--en] [--json]');
+  io.log('Usage: pulse-cli <digest|top|quota|budget|accounts|use|audit|handoff> [--lang vi|en|zh|ja|ko|es] [--en] [--json]');
 }
 
 const invoked = process.argv[1] ? resolve(process.argv[1]) : '';

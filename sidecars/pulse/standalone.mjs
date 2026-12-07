@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getRuntimePaths } from './backend/config.mjs';
+import { getRuntimePaths, loadSettings, parseLocaleToLanguage } from './backend/config.mjs';
 import { ensureHubConnection } from './backend/ls-client.mjs';
 import { handleApiRoute, readWebAsset } from './backend/router.mjs';
 
@@ -136,9 +136,57 @@ window.sidecar = {
 };
 `;
 
-function renderAuthHtml(hasError = false) {
+const AUTH_TEXT = {
+  en: {
+    desc: 'Enter the access token (--token) to unlock the analytics dashboard.',
+    err: 'Invalid access token. Please try again.',
+    placeholder: 'Access token',
+    submit: 'Continue',
+  },
+  vi: {
+    desc: 'Nhập access token (--token) để mở bảng phân tích.',
+    err: 'Token không đúng, vui lòng thử lại.',
+    placeholder: 'Access token',
+    submit: 'Xác nhận',
+  },
+  zh: {
+    desc: '请输入访问令牌 (--token) 以打开分析面板。',
+    err: '访问令牌无效，请重试。',
+    placeholder: '访问令牌',
+    submit: '确认',
+  },
+  ja: {
+    desc: 'アクセストークン (--token) を入力してダッシュボードを開きます。',
+    err: 'トークンが正しくありません。もう一度お試しください。',
+    placeholder: 'アクセストークン',
+    submit: '確認',
+  },
+  ko: {
+    desc: '분석 대시보드를 열려면 액세스 토큰(--token)을 입력하세요.',
+    err: '토큰이 올바르지 않습니다. 다시 시도하세요.',
+    placeholder: '액세스 토큰',
+    submit: '확인',
+  },
+  es: {
+    desc: 'Introduce el token de acceso (--token) para abrir el panel de análisis.',
+    err: 'Token incorrecto, inténtalo de nuevo.',
+    placeholder: 'Token de acceso',
+    submit: 'Continuar',
+  },
+};
+
+function resolveAuthLang(req, paths) {
+  const fromHeader = parseLocaleToLanguage(req?.headers?.['accept-language']);
+  if (fromHeader && AUTH_TEXT[fromHeader]) return fromHeader;
+  const saved = loadSettings(paths)?.language;
+  return AUTH_TEXT[saved] ? saved : 'en';
+}
+
+function renderAuthHtml(hasError = false, lang = 'en') {
+  const code = AUTH_TEXT[lang] ? lang : 'en';
+  const L = AUTH_TEXT[code];
   return `<!doctype html>
-<html lang="vi">
+<html lang="${code}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -157,10 +205,10 @@ function renderAuthHtml(hasError = false) {
 <body>
   <form method="POST" action="/_auth">
     <h1>Antigravity Pulse</h1>
-    <p>Nhập access token (--token) để mở bảng phân tích.</p>
-    ${hasError ? '<div class="err">Token không đúng, vui lòng thử lại.</div>' : ''}
-    <input type="password" name="token" placeholder="Access token" required autofocus>
-    <button type="submit">Xác nhận</button>
+    <p>${L.desc}</p>
+    ${hasError ? `<div class="err">${L.err}</div>` : ''}
+    <input type="password" name="token" placeholder="${L.placeholder}" required autofocus>
+    <button type="submit">${L.submit}</button>
   </form>
 </body>
 </html>`;
@@ -221,7 +269,7 @@ export function createStandaloneServer(options = {}) {
           res.end();
         } else {
           res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', ...NO_STORE });
-          res.end(renderAuthHtml(true));
+          res.end(renderAuthHtml(true, resolveAuthLang(req, paths)));
         }
         return;
       }
@@ -238,7 +286,7 @@ export function createStandaloneServer(options = {}) {
           sendJson(res, 401, { error: 'unauthorized' });
         } else {
           res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', ...NO_STORE });
-          res.end(renderAuthHtml(false));
+          res.end(renderAuthHtml(false, resolveAuthLang(req, paths)));
         }
         return;
       }

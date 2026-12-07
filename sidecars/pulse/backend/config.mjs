@@ -25,12 +25,140 @@ export const WEB_DIR = join(SIDECAR_ROOT, 'web');
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const SUPPORTED_LANGUAGES = Object.freeze(['vi', 'en', 'zh', 'ja', 'ko', 'es']);
-export const DEFAULT_SUPPORT_URL = 'https://github.com/antigravity-pulse/antigravity-pulse#support';
-export const DEFAULT_REPO_URL = 'https://github.com/antigravity-pulse/antigravity-pulse';
+export const CURRENCY_PRESETS = Object.freeze({
+  VND: Object.freeze({ code: 'VND', symbol: '₫', pos: 'suffix', decimals: 0, defaultRate: 25500, minRate: 1000, maxRate: 200000, locale: 'vi-VN' }),
+  EUR: Object.freeze({ code: 'EUR', symbol: '€', pos: 'prefix', decimals: 2, defaultRate: 0.92, minRate: 0.01, maxRate: 50, locale: 'de-DE' }),
+  GBP: Object.freeze({ code: 'GBP', symbol: '£', pos: 'prefix', decimals: 2, defaultRate: 0.79, minRate: 0.01, maxRate: 50, locale: 'en-GB' }),
+  JPY: Object.freeze({ code: 'JPY', symbol: '¥', pos: 'prefix', decimals: 0, defaultRate: 155, minRate: 1, maxRate: 5000, locale: 'ja-JP' }),
+  KRW: Object.freeze({ code: 'KRW', symbol: '₩', pos: 'prefix', decimals: 0, defaultRate: 1400, minRate: 10, maxRate: 50000, locale: 'ko-KR' }),
+  CNY: Object.freeze({ code: 'CNY', symbol: 'CN¥', pos: 'prefix', decimals: 2, defaultRate: 7.25, minRate: 0.1, maxRate: 500, locale: 'zh-CN' }),
+});
+export const SUPPORTED_LOCAL_CURRENCIES = Object.freeze(Object.keys(CURRENCY_PRESETS));
 
-export function normalizeLanguage(lang, fallback = 'vi') {
-  const code = String(lang || '').trim().toLowerCase();
-  return SUPPORTED_LANGUAGES.includes(code) ? code : fallback;
+export function defaultLocalCurrencyForLanguage(lang) {
+  const code = String(lang || '').toLowerCase();
+  if (code === 'vi') return 'VND';
+  if (code === 'ja') return 'JPY';
+  if (code === 'ko') return 'KRW';
+  if (code === 'zh') return 'CNY';
+  return 'EUR';
+}
+
+export function formatLocalMoney(usd, localCurrency = 'VND', fxRate = undefined, options = {}) {
+  const code = String(localCurrency || 'VND').toUpperCase();
+  const preset = CURRENCY_PRESETS[code] || CURRENCY_PRESETS.VND;
+  const rawRate = Number(fxRate);
+  const rate =
+    Number.isFinite(rawRate) && rawRate >= preset.minRate && rawRate <= preset.maxRate
+      ? rawRate
+      : preset.defaultRate;
+  const val = Math.max(0, Number(usd) || 0) * rate;
+
+  let numStr;
+  if (preset.decimals === 0) {
+    numStr = Math.round(val).toLocaleString(preset.locale);
+  } else if (val > 0 && val < 0.01) {
+    numStr = val.toFixed(4);
+  } else if (val > 0 && val < 1) {
+    numStr = val.toFixed(3);
+  } else {
+    numStr = val.toLocaleString(preset.locale, {
+      minimumFractionDigits: preset.decimals,
+      maximumFractionDigits: preset.decimals,
+    });
+  }
+
+  if (preset.pos === 'suffix') {
+    const sep = options?.nbsp ? '\u00A0' : options?.compact ? '' : ' ';
+    return `${numStr}${sep}${preset.symbol}`;
+  }
+  return `${preset.symbol}${numStr}`;
+}
+
+export const DEFAULT_SUPPORT_URL = 'https://github.com/briannguyen86/antigravity-pulse#support';
+export const DEFAULT_REPO_URL = 'https://github.com/briannguyen86/antigravity-pulse';
+
+const VN_TIMEZONES = new Set(['asia/saigon', 'asia/ho_chi_minh']);
+
+export function parseLocaleToLanguage(rawLocale) {
+  const raw = String(rawLocale || '').trim();
+  if (!raw) return '';
+  for (const part of raw.split(',')) {
+    const clean = part
+      .split(';')[0]
+      .split('.')[0]
+      .split('@')[0]
+      .trim()
+      .toLowerCase();
+    if (!clean || clean === 'c' || clean === 'posix') continue;
+    if (SUPPORTED_LANGUAGES.includes(clean)) return clean;
+    const primary = clean.split(/[-_]/)[0];
+    if (SUPPORTED_LANGUAGES.includes(primary)) return primary;
+    if (/^[a-z]{2,3}$/.test(primary)) return 'en';
+  }
+  return '';
+}
+
+export function detectSystemDefaults(options = {}) {
+  const env = options && options.env ? options.env : process.env;
+  const explicitRaw = String(
+    options?.locale ??
+      env?.ANTIGRAVITY_PULSE_LANG ??
+      env?.LC_ALL ??
+      env?.LC_MESSAGES ??
+      env?.LANG ??
+      env?.LANGUAGE ??
+      ''
+  ).trim();
+
+  const fromExplicit = parseLocaleToLanguage(explicitRaw);
+  if (fromExplicit) {
+    return {
+      language: fromExplicit,
+      currency: fromExplicit === 'vi' ? 'BOTH' : 'USD',
+    };
+  }
+
+  let resolved = {};
+  try {
+    resolved = Intl.DateTimeFormat().resolvedOptions() || {};
+  } catch {
+    resolved = {};
+  }
+
+  const intlLocale =
+    options?.intlLocale !== undefined ? String(options.intlLocale || '') : String(resolved.locale || '');
+  const timeZone = String(
+    options?.timeZone !== undefined ? options.timeZone || '' : resolved.timeZone || env?.TZ || ''
+  )
+    .trim()
+    .toLowerCase();
+
+  let lang = parseLocaleToLanguage(intlLocale) || 'en';
+  // Many Vietnamese Windows installations use an en-US OS image with Asia/Saigon timezone.
+  if (lang === 'en' && VN_TIMEZONES.has(timeZone)) {
+    lang = 'vi';
+  }
+
+  return {
+    language: lang,
+    currency: lang === 'vi' ? 'BOTH' : 'USD',
+  };
+}
+
+export function detectSystemLanguage(options = {}) {
+  return detectSystemDefaults(options).language;
+}
+
+export function normalizeLanguage(lang, fallback = detectSystemLanguage()) {
+  const raw = String(lang || '').trim().toLowerCase();
+  if (!raw) return fallback;
+  if (SUPPORTED_LANGUAGES.includes(raw)) return raw;
+  if (raw.includes('-') || raw.includes('_')) {
+    const primary = raw.split(/[-_]/)[0];
+    if (SUPPORTED_LANGUAGES.includes(primary)) return primary;
+  }
+  return fallback;
 }
 
 export function sanitizeHttpsUrl(raw, fallback = '') {
@@ -46,8 +174,10 @@ export function sanitizeHttpsUrl(raw, fallback = '') {
 }
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  language: 'vi',
-  currency: 'BOTH', // 'BOTH' | 'VND' | 'USD'
+  language: 'en',
+  currency: 'USD', // 'USD' | 'BOTH' | 'LOCAL' | 'VND'
+  localCurrency: 'EUR', // 'VND' | 'EUR' | 'GBP' | 'JPY' | 'KRW' | 'CNY'
+  fxRate: 0.92,
   usdToVnd: 25500,
   ctxCritMode: 'auto', // 'auto' | '200k' | 'model'
   pollIntervalMs: 3000,
@@ -55,6 +185,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   selectedHubId: '',
   selectedAccountEmail: '',
   supportUrl: '',
+  dailyBudgetUsd: 0,
+  monthlyBudgetUsd: 0,
+  budgetWarnPct: 80,
+  proactiveAlerts: true,
 });
 
 export function maskEmail(email) {
@@ -88,6 +222,7 @@ export function getRuntimePaths(env = process.env, homeDir = homedir()) {
     dataDir,
     settingsFile: join(dataDir, 'settings.json'),
     historyIndexFile: join(dataDir, 'history-index.json'),
+    quotaSamplesFile: join(dataDir, 'quota-samples.json'),
     brainDirs: [join(antigravityDir, 'brain'), join(cliDir, 'brain'), join(ideDir, 'brain')],
     annotationDirs: [join(antigravityDir, 'annotations'), join(cliDir, 'annotations'), join(ideDir, 'annotations')],
     daemonDirs: [join(antigravityDir, 'daemon'), join(cliDir, 'daemon'), join(ideDir, 'daemon')],
@@ -144,14 +279,47 @@ export function writeJsonAtomicSync(filePath, value) {
   }
 }
 
-export function normalizeSettings(input = {}) {
+export function normalizeSettings(input = {}, systemOptions = undefined) {
   const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
-  const language = normalizeLanguage(src.language, 'vi');
-  const currency = ['BOTH', 'VND', 'USD'].includes(src.currency) ? src.currency : 'BOTH';
-  const rawRate = Number(src.usdToVnd);
-  const usdToVnd = Number.isFinite(rawRate) && rawRate >= 1000 && rawRate <= 200000
-    ? Math.round(rawRate)
-    : DEFAULT_SETTINGS.usdToVnd;
+  const sys = detectSystemDefaults(systemOptions);
+  const language = normalizeLanguage(src.language, sys.language);
+  const currency = ['USD', 'BOTH', 'LOCAL', 'VND'].includes(src.currency) ? src.currency : sys.currency;
+
+  const rawLocalCode = String(src.localCurrency || '').trim().toUpperCase();
+  const localCurrency =
+    currency === 'VND'
+      ? 'VND'
+      : SUPPORTED_LOCAL_CURRENCIES.includes(rawLocalCode)
+        ? rawLocalCode
+        : defaultLocalCurrencyForLanguage(language);
+  const preset = CURRENCY_PRESETS[localCurrency] || CURRENCY_PRESETS.VND;
+
+  const rawVndRate = Number(src.usdToVnd);
+  const rawFxRate = Number(src.fxRate);
+  let usdToVnd =
+    Number.isFinite(rawVndRate) && rawVndRate >= 1000 && rawVndRate <= 200000
+      ? Math.round(rawVndRate)
+      : DEFAULT_SETTINGS.usdToVnd;
+
+  let fxRate;
+  if (localCurrency === 'VND') {
+    if (Number.isFinite(rawFxRate) && rawFxRate >= preset.minRate && rawFxRate <= preset.maxRate && src.usdToVnd === undefined) {
+      fxRate = Math.round(rawFxRate);
+      usdToVnd = fxRate;
+    } else if (Number.isFinite(rawVndRate) && rawVndRate >= 1000 && rawVndRate <= 200000) {
+      fxRate = usdToVnd;
+    } else if (Number.isFinite(rawFxRate) && rawFxRate >= preset.minRate && rawFxRate <= preset.maxRate) {
+      fxRate = Math.round(rawFxRate);
+      usdToVnd = fxRate;
+    } else {
+      fxRate = usdToVnd;
+    }
+  } else {
+    fxRate =
+      Number.isFinite(rawFxRate) && rawFxRate >= preset.minRate && rawFxRate <= preset.maxRate
+        ? (preset.decimals === 0 ? Math.round(rawFxRate) : Math.round(rawFxRate * 10000) / 10000)
+        : preset.defaultRate;
+  }
   const ctxCritMode = ['auto', '200k', 'model'].includes(src.ctxCritMode) ? src.ctxCritMode : 'auto';
   const rawPoll = Number(src.pollIntervalMs);
   const pollIntervalMs = Number.isFinite(rawPoll)
@@ -161,10 +329,25 @@ export function normalizeSettings(input = {}) {
   const selectedHubId = typeof src.selectedHubId === 'string' ? src.selectedHubId.trim().slice(0, 120) : '';
   const selectedAccountEmail = typeof src.selectedAccountEmail === 'string' ? src.selectedAccountEmail.trim().slice(0, 160) : '';
   const supportUrl = sanitizeHttpsUrl(src.supportUrl, '');
+  const rawDaily = Number(src.dailyBudgetUsd);
+  const dailyBudgetUsd = Number.isFinite(rawDaily) && rawDaily > 0
+    ? Math.min(100_000, Math.round(rawDaily * 100) / 100)
+    : 0;
+  const rawMonthly = Number(src.monthlyBudgetUsd);
+  const monthlyBudgetUsd = Number.isFinite(rawMonthly) && rawMonthly > 0
+    ? Math.min(1_000_000, Math.round(rawMonthly * 100) / 100)
+    : 0;
+  const rawWarnPct = Number(src.budgetWarnPct);
+  const budgetWarnPct = Number.isFinite(rawWarnPct) && rawWarnPct >= 50 && rawWarnPct <= 99
+    ? Math.round(rawWarnPct)
+    : DEFAULT_SETTINGS.budgetWarnPct;
+  const proactiveAlerts = src.proactiveAlerts !== false;
 
   return {
     language,
     currency,
+    localCurrency,
+    fxRate,
     usdToVnd,
     ctxCritMode,
     pollIntervalMs,
@@ -172,6 +355,10 @@ export function normalizeSettings(input = {}) {
     selectedHubId,
     selectedAccountEmail,
     supportUrl,
+    dailyBudgetUsd,
+    monthlyBudgetUsd,
+    budgetWarnPct,
+    proactiveAlerts,
   };
 }
 

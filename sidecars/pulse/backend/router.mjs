@@ -13,20 +13,33 @@ import {
 import { buildDigestFromReports, buildTopSteps } from './digest.mjs';
 import { exportSessionCsv, exportSessionMarkdown } from './exporter.mjs';
 import { buildSmartHandoff } from './handoff-builder.mjs';
-import { buildHistoryReport } from './history-scanner.mjs';
+import { buildHistoryReport, syncHistoryIndex } from './history-scanner.mjs';
 import {
   buildDynamicModelMap,
   checkIdentity,
   ensureHubConnection,
   fetchLiveQuotaState,
   fetchLiveTrajectory,
+  fetchLiveTrajectoryCandidates,
   findProbedHubAccount,
   getHubConnectionStatus,
   probeLiveHubs,
 } from './ls-client.mjs';
-import { auditStaticOverhead } from './overhead-auditor.mjs';
+import {
+  auditStaticOverhead,
+  openConfigShortcutOnOs,
+  resolveConfigShortcutTarget,
+  toggleMcpServerEnabled,
+  togglePluginEnabled,
+} from './overhead-auditor.mjs';
+import {
+  buildProactiveAlerts,
+  computeBudgetStatus,
+  enrichQuotaReportWithForecastAndBudget,
+} from './quota-forecast.mjs';
 import { buildQuotaReport } from './quota-pools.mjs';
 import { buildSessionReport } from './session-analytics.mjs';
+import { findTranscriptPath } from './transcript-parser.mjs';
 
 const STATIC_MIME = {
   '/': 'text/html; charset=utf-8',
@@ -38,8 +51,13 @@ const STATIC_MIME = {
 
 const VALID_RANGES = new Set(['today', '7d', '30d', 'all']);
 const LATEST_SESSION_TTL_MS = 5_000;
+const MAX_LATEST_SESSION_MEMO = 16;
 const assetCache = new Map(); // filePath -> { mtimeMs, body }
-let latestSessionMemo = { ts: 0, key: '', id: '' };
+const latestSessionMemoMap = new Map(); // key -> { ts, id }
+
+export function resetRouterCacheForTest() {
+  latestSessionMemoMap.clear();
+}
 
 /** Static asset reader: cached by mtime, never throws (missing file -> null). */
 export function readWebAsset(pathname) {
@@ -75,23 +93,61 @@ function buildHubOpts(settings, context = {}) {
   };
 }
 
-/** Latest session id (memoised a few seconds to avoid a full history scan per request). */
-async function findLatestSessionId(settings, paths) {
+/** Latest session id scoped by mode + active workspaces (memoised briefly). */
+async function findLatestSessionId(settings, paths, hubOpts = {}) {
+  const mode = String(hubOpts.mode || 'sidecar');
+  const wsList = Array.isArray(hubOpts.workspaceUris) ? hubOpts.workspaceUris : [];
+  const memoKey = `${paths.dataDir}|${mode}|${hubOpts.selectedHubId || ''}|${wsList.slice().sort().join(',')}`;
   const now = Date.now();
-  if (latestSessionMemo.key === paths.dataDir && now - latestSessionMemo.ts < LATEST_SESSION_TTL_MS) {
-    return latestSessionMemo.id;
+  const cached = latestSessionMemoMap.get(memoKey);
+  if (cached && now - cached.ts < LATEST_SESSION_TTL_MS) {
+    return cached.id;
   }
-  const hist = await buildHistoryReport({ range: 'all', usdToVnd: settings.usdToVnd, paths });
-  const id = hist.recent_sessions?.[0]?.session_id || '';
-  latestSessionMemo = { ts: now, key: paths.dataDir, id: UUID_RE.test(id) ? id : '' };
-  return latestSessionMemo.id;
+
+  let resolvedId = '';
+
+  // 1) When IDE or workspace-scoped, prefer the active workspace's live LS trajectory first.
+  if (mode === 'ide-webview' || wsList.length > 0) {
+    const live = await fetchLiveTrajectoryCandidates(hubOpts).catch(() => null);
+    if (live && Array.isArray(live.candidates) && live.candidates.length > 0) {
+      const wsCandidate = live.candidates.find(
+        (c) => c.wsMatched && UUID_RE.test(c.id) && findTranscriptPath(c.id, paths)
+      );
+      if (wsCandidate) {
+        resolvedId = wsCandidate.id;
+      } else if (mode === 'ide-webview' && live.hubSource === 'ide_daemon') {
+        const ideHubCandidate = live.candidates.find(
+          (c) => UUID_RE.test(c.id) && findTranscriptPath(c.id, paths)
+        );
+        if (ideHubCandidate) resolvedId = ideHubCandidate.id;
+      }
+    }
+  }
+
+  // 2) Disk history fallback: in IDE mode, prefer antigravity-ide sessions before desktop/cli.
+  if (!resolvedId) {
+    const hist = await buildHistoryReport({ range: 'all', usdToVnd: settings.usdToVnd, paths });
+    const recent = hist.recent_sessions || [];
+    const picked = mode === 'ide-webview'
+      ? (recent.find((s) => s.source === 'IDE') || recent[0])
+      : recent[0];
+    const id = picked?.session_id || '';
+    if (UUID_RE.test(id)) resolvedId = id;
+  }
+
+  if (latestSessionMemoMap.size >= MAX_LATEST_SESSION_MEMO && !latestSessionMemoMap.has(memoKey)) {
+    const oldestKey = latestSessionMemoMap.keys().next().value;
+    latestSessionMemoMap.delete(oldestKey);
+  }
+  latestSessionMemoMap.set(memoKey, { ts: now, id: resolvedId });
+  return resolvedId;
 }
 
-async function resolveConversationId(data, settings, paths, mode, allowFallback = true) {
+async function resolveConversationId(data, settings, paths, mode, hubOpts = {}, allowFallback = true) {
   const requested = String(data.conversationId || '').trim();
   if (UUID_RE.test(requested)) return requested;
   const fallbackAllowed = mode === 'standalone' || mode === 'ide-webview' || data.fallbackLatest === '1';
-  if (allowFallback && fallbackAllowed) return findLatestSessionId(settings, paths);
+  if (allowFallback && fallbackAllowed) return findLatestSessionId(settings, paths, hubOpts);
   return '';
 }
 
@@ -111,6 +167,18 @@ async function loadSessionReport(conversationId, settings, hubOpts) {
 
 function badRequest(error) {
   return { status: 400, body: { error } };
+}
+
+async function buildLiveEnrichedQuota(liveState, settings, paths, language) {
+  const baseQuota = buildQuotaReport(liveState);
+  const dynamicModelMap = liveState?.userStatus ? buildDynamicModelMap(liveState.userStatus) : null;
+  const idx = await syncHistoryIndex({ paths, dynamicModelMap }).catch(() => ({ entries: {} }));
+  return enrichQuotaReportWithForecastAndBudget(baseQuota, {
+    paths,
+    settings,
+    language: language || settings.language,
+    historyEntries: idx?.entries || {},
+  });
 }
 
 export async function handleApiRoute(pathname, method, data = {}, context = {}) {
@@ -165,9 +233,19 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
 
   if (pathname === '/api/quota' && method === 'GET') {
     const settings = loadSettings(paths);
+    const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
     const hubOpts = buildHubOpts(settings, { ...context, paths, mode });
     const liveState = await fetchLiveQuotaState({ ...hubOpts, forceRefresh: isTruthy(data.refresh) });
-    return { status: 200, body: buildQuotaReport(liveState) };
+    return { status: 200, body: await buildLiveEnrichedQuota(liveState, settings, paths, language) };
+  }
+
+  if (pathname === '/api/budget' && method === 'GET') {
+    const settings = loadSettings(paths);
+    const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
+    const idx = await syncHistoryIndex({ paths }).catch(() => ({ entries: {} }));
+    const budget = computeBudgetStatus(idx?.entries || {}, settings);
+    const alerts = buildProactiveAlerts({ pools: [], budget, language });
+    return { status: 200, body: { budget, alerts } };
   }
 
   if (pathname === '/api/quota/select' && method === 'POST') {
@@ -189,7 +267,7 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
     }, paths);
     const hubOpts = buildHubOpts(saved, { ...context, paths, mode });
     const liveState = await fetchLiveQuotaState({ ...hubOpts, forceRefresh: true });
-    return { status: 200, body: buildQuotaReport(liveState) };
+    return { status: 200, body: await buildLiveEnrichedQuota(liveState, saved, paths, saved.language) };
   }
 
   if (pathname === '/api/history' && method === 'GET') {
@@ -210,7 +288,7 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
   if (pathname === '/api/session' && method === 'GET') {
     const settings = loadSettings(paths);
     const hubOpts = buildHubOpts(settings, { ...context, paths, mode });
-    const conversationId = await resolveConversationId(data, settings, paths, mode);
+    const conversationId = await resolveConversationId(data, settings, paths, mode, hubOpts);
     if (!conversationId) return { status: 200, body: { error: 'no-conversation' } };
     return { status: 200, body: await loadSessionReport(conversationId, settings, hubOpts) };
   }
@@ -245,7 +323,7 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
           'Content-Disposition': `attachment; filename="pulse-${shortId}.md"`,
           'Cache-Control': 'no-store',
         },
-        rawBody: exportSessionMarkdown(report, language),
+        rawBody: exportSessionMarkdown(report, language, settings.currency, settings.localCurrency, settings.fxRate),
       };
     }
     return {
@@ -255,14 +333,15 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
         'Content-Disposition': `attachment; filename="pulse-${shortId}.csv"`,
         'Cache-Control': 'no-store',
       },
-      rawBody: exportSessionCsv(report),
+      rawBody: exportSessionCsv(report, settings),
     };
   }
 
   if (pathname === '/api/handoff' && method === 'GET') {
     const settings = loadSettings(paths);
     const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
-    const conversationId = await resolveConversationId(data, settings, paths, mode);
+    const hubOpts = buildHubOpts(settings, { ...context, paths, mode });
+    const conversationId = await resolveConversationId(data, settings, paths, mode, hubOpts);
     if (!conversationId) return badRequest('no-conversation');
     const result = buildSmartHandoff(conversationId, { paths, language });
     return { status: result.error ? 404 : 200, body: result };
@@ -285,6 +364,40 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
     };
   }
 
+  if (pathname === '/api/audit/toggle-plugin' && method === 'POST') {
+    const settings = loadSettings(paths);
+    const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
+    const res = togglePluginEnabled(data.plugin, isTruthy(data.enabled), paths);
+    if (!res.ok) return { status: res.status || 400, body: { error: res.error } };
+    return {
+      status: 200,
+      body: { ok: true, plugin: res.plugin, enabled: res.enabled, audit: auditStaticOverhead({ paths, language }) },
+    };
+  }
+
+  if (pathname === '/api/audit/toggle-mcp' && method === 'POST') {
+    const settings = loadSettings(paths);
+    const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
+    const res = toggleMcpServerEnabled(data.server, isTruthy(data.enabled), paths);
+    if (!res.ok) return { status: res.status || 400, body: { error: res.error } };
+    return {
+      status: 200,
+      body: { ok: true, server: res.server, enabled: res.enabled, audit: auditStaticOverhead({ paths, language }) },
+    };
+  }
+
+  if (pathname === '/api/audit/open-shortcut' && method === 'POST') {
+    const target = String(data.target || '').trim().toLowerCase();
+    const info = resolveConfigShortcutTarget(target, paths);
+    if (!info) return badRequest('invalid-target');
+    if (mode === 'ide-webview') {
+      return { status: 200, body: { ok: true, target: info.target, kind: info.kind, exists: info.exists } };
+    }
+    const res = openConfigShortcutOnOs(target, paths);
+    if (!res.ok) return { status: res.status || 400, body: { error: res.error } };
+    return { status: 200, body: { ok: true, target: res.target, opened: true } };
+  }
+
   // Token-lean digest for agents: ONE short block instead of the full session/quota/audit payloads.
   if (pathname === '/api/digest' && method === 'GET') {
     const settings = loadSettings(paths);
@@ -292,7 +405,7 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
     const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
     // Always re-check the live account first so a login switch is reflected immediately.
     await checkIdentity(hubOpts).catch(() => null);
-    const conversationId = await resolveConversationId(data, settings, paths, mode);
+    const conversationId = await resolveConversationId(data, settings, paths, mode, hubOpts);
     const [liveState, rpcTrajectory] = await Promise.all([
       fetchLiveQuotaState({ ...hubOpts, forceRefresh: isTruthy(data.refresh) }),
       conversationId ? fetchLiveTrajectory(conversationId, hubOpts).catch(() => null) : Promise.resolve(null),
@@ -301,9 +414,17 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
     const session = conversationId
       ? buildSessionReport(conversationId, { paths, settings, rpcTrajectory, dynamicModelMap })
       : null;
-    const quota = buildQuotaReport(liveState);
+    const quota = await buildLiveEnrichedQuota(liveState, settings, paths, language);
     const audit = auditStaticOverhead({ paths, language, rpcTrajectory });
-    const digest = buildDigestFromReports({ session, quota, audit, language });
+    const digest = buildDigestFromReports({
+      session,
+      quota,
+      audit,
+      language,
+      currency: settings.currency,
+      localCurrency: settings.localCurrency,
+      fxRate: settings.fxRate,
+    });
     if (data.format === 'text') {
       return { status: 200, contentType: 'text/plain; charset=utf-8', headers: { 'Cache-Control': 'no-store' }, rawBody: digest.text };
     }

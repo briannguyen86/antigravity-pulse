@@ -1,11 +1,13 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { getRuntimePaths, loadJson, normalizeLanguage } from './config.mjs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { getRuntimePaths, loadJson, normalizeLanguage, writeJsonAtomicSync } from './config.mjs';
 import { getAuditStrings } from './i18n-backend.mjs';
 import { buildContextBreakdown, indexRpcTrajectory } from './session-analytics.mjs';
 
 const EST_BYTES_PER_TOKEN = 3.5;
 const EST_TOKENS_PER_MCP_SERVER = 180;
+const SAFE_PLUGIN_ID_RE = /^[a-zA-Z0-9._-]+$/;
 
 function estTokensFromBytes(bytes) {
   const b = Number(bytes || 0);
@@ -41,6 +43,178 @@ function readMcpServerNamesOnly(mcpJsonPath) {
     name: String(name),
     disabled: Boolean(cfg && typeof cfg === 'object' && cfg.disabled === true),
   }));
+}
+
+function resolveGlobalMcpFiles(paths) {
+  const configDir = paths.configDir || join(paths.geminiDir, 'config');
+  const candidates = [join(configDir, 'mcp_config.json'), join(paths.antigravityDir, 'mcp_config.json')];
+  const seenReal = new Set();
+  const resolved = [];
+  for (const cand of candidates) {
+    if (!cand || !existsSync(cand)) continue;
+    let real = cand;
+    try {
+      real = realpathSync(cand);
+    } catch {
+      // keep cand if realpath fails
+    }
+    const key = process.platform === 'win32' ? real.toLowerCase() : real;
+    if (seenReal.has(key)) continue;
+    seenReal.add(key);
+    resolved.push(real);
+  }
+  return resolved;
+}
+
+export function resolveConfigShortcutTarget(target, paths = getRuntimePaths()) {
+  const key = String(target || '').trim().toLowerCase();
+  const configDir = paths.configDir || join(paths.geminiDir, 'config');
+
+  if (key === 'plugins') {
+    const file = join(configDir, 'config.json');
+    const pluginsDir = join(configDir, 'plugins');
+    return { target: 'plugins', kind: 'file', path: file, fallbackDir: existsSync(pluginsDir) ? pluginsDir : configDir, exists: existsSync(file) };
+  }
+  if (key === 'mcp') {
+    const files = resolveGlobalMcpFiles(paths);
+    const file = files[0] || join(configDir, 'mcp_config.json');
+    return { target: 'mcp', kind: 'file', path: file, fallbackDir: configDir, exists: existsSync(file) };
+  }
+  if (key === 'skills') {
+    const dir = join(configDir, 'skills');
+    return { target: 'skills', kind: 'dir', path: dir, fallbackDir: configDir, exists: existsSync(dir) };
+  }
+  if (key === 'rules') {
+    const geminiFile = join(configDir, 'GEMINI.md');
+    const agentsFile = join(configDir, 'AGENTS.md');
+    const rulesDir = join(configDir, 'rules');
+    const chosen = existsSync(geminiFile)
+      ? geminiFile
+      : existsSync(agentsFile)
+        ? agentsFile
+        : geminiFile;
+    return {
+      target: 'rules',
+      kind: 'file',
+      path: chosen,
+      fallbackDir: existsSync(rulesDir) ? rulesDir : configDir,
+      exists: existsSync(chosen),
+    };
+  }
+  return null;
+}
+
+export function openConfigShortcutOnOs(target, paths = getRuntimePaths()) {
+  const info = resolveConfigShortcutTarget(target, paths);
+  if (!info) return { ok: false, status: 400, error: 'invalid-target' };
+
+  let openPath = info.path;
+  let isDir = info.kind === 'dir';
+  if (!existsSync(openPath)) {
+    if (info.target === 'skills') {
+      try {
+        mkdirSync(openPath, { recursive: true });
+      } catch {
+        // fallback below
+      }
+    }
+    if (!existsSync(openPath)) {
+      if (existsSync(info.fallbackDir)) {
+        openPath = info.fallbackDir;
+        isDir = true;
+      } else {
+        return { ok: false, status: 404, error: 'not-found' };
+      }
+    }
+  }
+
+  let cmd;
+  let args;
+  if (process.platform === 'win32') {
+    cmd = 'explorer.exe';
+    args = isDir ? [openPath] : [`/select,${openPath}`];
+  } else if (process.platform === 'darwin') {
+    cmd = 'open';
+    args = isDir ? [openPath] : ['-R', openPath];
+  } else {
+    cmd = 'xdg-open';
+    args = [isDir ? openPath : dirname(openPath)];
+  }
+
+  const child = spawn(cmd, args, { detached: true, stdio: 'ignore', shell: false });
+  child.unref();
+  return { ok: true, status: 200, target: info.target, opened: true };
+}
+
+export function togglePluginEnabled(pluginId, nextEnabled, paths = getRuntimePaths()) {
+  const id = String(pluginId || '').trim();
+  if (!id || !SAFE_PLUGIN_ID_RE.test(id)) {
+    return { ok: false, status: 400, error: 'invalid-plugin' };
+  }
+  if (id === 'antigravity-pulse' && !nextEnabled) {
+    return { ok: false, status: 400, error: 'cannot-disable-self' };
+  }
+
+  const configDir = paths.configDir || join(paths.geminiDir, 'config');
+  const pDir = join(configDir, 'plugins', id);
+  const manifest = loadJson(join(pDir, 'plugin.json'), null);
+  if (!manifest) {
+    return { ok: false, status: 404, error: 'unknown-plugin' };
+  }
+
+  const configPath = join(configDir, 'config.json');
+  const cfg = loadJson(configPath, {});
+  const nextCfg = cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? { ...cfg } : {};
+  nextCfg.plugins = nextCfg.plugins && typeof nextCfg.plugins === 'object' && !Array.isArray(nextCfg.plugins)
+    ? { ...nextCfg.plugins }
+    : {};
+
+  const pluginName = String(manifest.name || id);
+  const targetKey = id in nextCfg.plugins ? id : pluginName in nextCfg.plugins ? pluginName : id;
+  const prevEntry = nextCfg.plugins[targetKey] && typeof nextCfg.plugins[targetKey] === 'object'
+    ? nextCfg.plugins[targetKey]
+    : {};
+  nextCfg.plugins[targetKey] = {
+    ...prevEntry,
+    enabled: Boolean(nextEnabled),
+  };
+
+  writeJsonAtomicSync(configPath, nextCfg);
+  return { ok: true, status: 200, plugin: id, enabled: Boolean(nextEnabled) };
+}
+
+export function toggleMcpServerEnabled(serverName, nextEnabled, paths = getRuntimePaths()) {
+  const name = String(serverName || '').trim();
+  if (!name || name.length > 160) {
+    return { ok: false, status: 400, error: 'invalid-mcp-server' };
+  }
+
+  const files = resolveGlobalMcpFiles(paths);
+  for (const realPath of files) {
+    const parsed = loadJson(realPath, null);
+    const servers = parsed?.mcpServers;
+    if (!servers || typeof servers !== 'object' || Array.isArray(servers)) continue;
+    if (!Object.prototype.hasOwnProperty.call(servers, name)) continue;
+
+    const prevServer = servers[name] && typeof servers[name] === 'object' ? { ...servers[name] } : {};
+    if (nextEnabled) {
+      delete prevServer.disabled;
+    } else {
+      prevServer.disabled = true;
+    }
+
+    const updated = {
+      ...parsed,
+      mcpServers: {
+        ...servers,
+        [name]: prevServer,
+      },
+    };
+    writeJsonAtomicSync(realPath, updated);
+    return { ok: true, status: 200, server: name, enabled: Boolean(nextEnabled) };
+  }
+
+  return { ok: false, status: 404, error: 'unknown-mcp-server' };
 }
 
 function listSubdirs(dir) {
@@ -192,11 +366,16 @@ export function auditStaticOverhead(options = {}) {
     }
   }
 
-  // 4. Global MCP configs (names only)
-  const globalMcpServers = [
-    ...readMcpServerNamesOnly(join(paths.antigravityDir, 'mcp_config.json')),
-    ...readMcpServerNamesOnly(join(configDir, 'mcp_config.json')),
-  ];
+  // 4. Global MCP configs (names only, deduplicated across symlinked files)
+  const mcpServerMap = new Map();
+  for (const mcpFile of resolveGlobalMcpFiles(paths)) {
+    for (const s of readMcpServerNamesOnly(mcpFile)) {
+      if (!mcpServerMap.has(s.name)) {
+        mcpServerMap.set(s.name, s);
+      }
+    }
+  }
+  const globalMcpServers = Array.from(mcpServerMap.values());
   const activeGlobalMcp = globalMcpServers.filter((s) => !s.disabled);
 
   const enabledPlugins = plugins.filter((p) => p.enabled);
@@ -245,7 +424,14 @@ export function auditStaticOverhead(options = {}) {
       global_rules_files: globalRuleFiles,
       active_global_mcp_count: activeGlobalMcp.length,
       global_mcp_names: activeGlobalMcp.map((s) => s.name),
+      global_mcp_servers: globalMcpServers.map((s) => ({ name: s.name, enabled: !s.disabled })),
       global_mcp_tokens: globalMcpEstTokens,
+    },
+    shortcuts: {
+      plugins: { exists: Boolean(resolveConfigShortcutTarget('plugins', paths)?.exists) },
+      mcp: { exists: Boolean(resolveConfigShortcutTarget('mcp', paths)?.exists) },
+      skills: { exists: Boolean(resolveConfigShortcutTarget('skills', paths)?.exists) },
+      rules: { exists: Boolean(resolveConfigShortcutTarget('rules', paths)?.exists) },
     },
     plugins,
     token_saver_skill_ready: tokenSaverSkillReady,

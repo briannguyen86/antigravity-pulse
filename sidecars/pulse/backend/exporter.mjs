@@ -1,4 +1,4 @@
-import { normalizeLanguage } from './config.mjs';
+import { CURRENCY_PRESETS, formatLocalMoney, normalizeLanguage } from './config.mjs';
 import { getExporterStrings } from './i18n-backend.mjs';
 
 function csvEscape(val) {
@@ -9,8 +9,14 @@ function csvEscape(val) {
   return s;
 }
 
-export function exportSessionCsv(report) {
-  const rate = Number(report?.usd_to_vnd || 25500);
+export function exportSessionCsv(report, settings = {}) {
+  const rate = Number(report?.usd_to_vnd || settings?.usdToVnd || 25500);
+  const localCode = String(settings?.localCurrency || '').toUpperCase();
+  const extraLocal = Boolean(localCode && localCode !== 'VND' && CURRENCY_PRESETS[localCode]);
+  const preset = extraLocal ? CURRENCY_PRESETS[localCode] : null;
+  const fxRate = extraLocal
+    ? (Number(settings?.fxRate) > 0 ? Number(settings.fxRate) : preset.defaultRate)
+    : rate;
   const headers = [
     'StepIndex',
     'TurnIndex',
@@ -31,6 +37,7 @@ export function exportSessionCsv(report) {
     'TokensPerSec',
     'CostUSD',
     'CostVND',
+    ...(extraLocal ? [`Cost${localCode}`] : []),
     'CacheSavedUSD',
     'CumulativeCostUSD',
     'Tools',
@@ -40,6 +47,10 @@ export function exportSessionCsv(report) {
   for (const s of report?.steps || []) {
     const tsIso = s.timestamp ? new Date(s.timestamp * 1000).toISOString() : '';
     const tools = (s.tool_details || []).map((t) => t.name).join('; ');
+    const costNum = Number(s.cost || 0);
+    const localCol = extraLocal
+      ? [preset.decimals === 0 ? Math.round(costNum * fxRate) : (costNum * fxRate).toFixed(4)]
+      : [];
     const line = [
       s.step_index,
       s.turn_index,
@@ -58,8 +69,9 @@ export function exportSessionCsv(report) {
       s.duration_sec ?? '',
       s.ttft_sec ?? '',
       s.tok_per_sec ?? '',
-      Number(s.cost || 0).toFixed(6),
-      Math.round(Number(s.cost || 0) * rate),
+      costNum.toFixed(6),
+      Math.round(costNum * rate),
+      ...localCol,
       Number(s.cache_saved || 0).toFixed(6),
       Number(s.cum_cost || 0).toFixed(6),
       tools,
@@ -70,16 +82,20 @@ export function exportSessionCsv(report) {
   return `\uFEFF${rows.join('\r\n')}`;
 }
 
-export function exportSessionMarkdown(report, lang = 'vi') {
-  const normLang = normalizeLanguage(lang, 'vi');
+export function exportSessionMarkdown(report, lang, currency, localCurrency, fxRate) {
+  const normLang = normalizeLanguage(lang);
+  const showLocal = currency
+    ? (currency === 'BOTH' || currency === 'LOCAL' || currency === 'VND')
+    : normLang === 'vi';
+  const effLocalCode = currency === 'VND' ? 'VND' : (localCurrency || (normLang === 'vi' ? 'VND' : 'EUR'));
   const L = getExporterStrings(normLang);
   const t = report?.totals || {};
   const opt = report?.optimum || {};
-  const rate = Number(report?.usd_to_vnd || 25500);
+  const rate = fxRate || (effLocalCode === 'VND' ? Number(report?.usd_to_vnd || 25500) : undefined);
   const costUsd = Number(t.total_cost || 0);
-  const costVnd = Math.round(costUsd * rate).toLocaleString('vi-VN');
   const savedUsd = Number(t.cache_saved || 0);
-  const savedVnd = Math.round(savedUsd * rate).toLocaleString('vi-VN');
+  const costSuffix = showLocal ? ` (~${formatLocalMoney(costUsd, effLocalCode, rate)})` : '';
+  const savedSuffix = showLocal ? ` (~${formatLocalMoney(savedUsd, effLocalCode, rate)})` : '';
 
   const lines = [
     `# ${report?.title || 'Session Report'}`,
@@ -87,8 +103,8 @@ export function exportSessionMarkdown(report, lang = 'vi') {
     `- **Session ID**: \`${report?.session_id || ''}\``,
     `- **${L.primaryModel}**: \`${report?.primary_model_label || report?.primary_model || '-'}\``,
     `- **${L.optimumScore}**: **${opt.score ?? '-'} / 100** (${opt.label || '-'}) — ${opt.reason || ''}`,
-    `- **${L.totalCost}**: **$${costUsd.toFixed(4)}** (~${costVnd} ₫)`,
-    `- **${L.cacheSaved}**: **$${savedUsd.toFixed(4)}** (~${savedVnd} ₫) · Hit Rate: **${t.cache_hit_pct ?? 0}%**`,
+    `- **${L.totalCost}**: **$${costUsd.toFixed(4)}**${costSuffix}`,
+    `- **${L.cacheSaved}**: **$${savedUsd.toFixed(4)}**${savedSuffix} · Hit Rate: **${t.cache_hit_pct ?? 0}%**`,
     `- **Tokens**: Input \`${t.input_tokens ?? 0}\` (New \`${t.uncached_input_tokens ?? 0}\` / Cache \`${t.cached_tokens ?? 0}\`) · Output \`${t.output_tokens ?? 0}\` · Peak Context \`${t.peak_context ?? 0}\``,
   ];
 

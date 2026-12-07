@@ -13,6 +13,30 @@ export function getNumberLocale(lang) {
   return LOCALE_MAP[normalizeLanguage(lang, 'vi')] || 'en-US';
 }
 
+const DURATION_UNITS = {
+  vi: { d: 'n', h: 'g', m: 'p', sep: ' ' },
+  en: { d: 'd', h: 'h', m: 'm', sep: ' ' },
+  zh: { d: '天', h: '小时', m: '分', sep: '' },
+  ja: { d: '日', h: '時間', m: '分', sep: '' },
+  ko: { d: '일', h: '시간', m: '분', sep: ' ' },
+  es: { d: 'd', h: 'h', m: 'm', sep: ' ' },
+};
+
+export function formatCompactDuration(lang, totalSec) {
+  const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+  const u = pick(DURATION_UNITS, lang);
+  const minsTotal = Math.max(1, Math.round(sec / 60));
+  if (minsTotal < 60) return `${minsTotal}${u.m}`;
+  const hoursTotal = Math.floor(minsTotal / 60);
+  const mins = minsTotal % 60;
+  if (hoursTotal < 24) {
+    return mins > 0 ? `${hoursTotal}${u.h}${u.sep}${mins}${u.m}` : `${hoursTotal}${u.h}`;
+  }
+  const days = Math.floor(hoursTotal / 24);
+  const hours = hoursTotal % 24;
+  return hours > 0 ? `${days}${u.d}${u.sep}${hours}${u.h}` : `${days}${u.d}`;
+}
+
 function pick(table, lang) {
   const code = normalizeLanguage(lang, 'vi');
   return table[code] || table.en;
@@ -448,10 +472,10 @@ const DIGEST_MESSAGES = {
     staticLabel: 'Chi phí tĩnh',
     stepWord: 'bước',
     noAction: '→ Không cần hành động.',
-    resetSuffix: (m) => (m ? ` · reset ${m}p` : ''),
+    resetSuffix: (m) => (m ? ` · reset ${formatCompactDuration('vi', m * 60)}` : ''),
     handoffAction: 'Ngữ cảnh gần trần: bàn giao sang phiên mới (Smart Handoff).',
     quotaLowAction: (pool, pct, m) =>
-      `Quota "${pool}" chỉ còn ${pct}%${m ? ` (reset sau ${m}p)` : ''}: đổi model/tài khoản hoặc chờ reset.`,
+      `Quota "${pool}" còn ${pct}%${m ? ` (reset sau ${formatCompactDuration('vi', m * 60)})` : ''}: đổi model/tài khoản hoặc chờ reset.`,
     staticAction: (tok) => `Chi phí tĩnh ~${tok}/bước: tắt bớt plugin/MCP ít dùng.`,
   },
   en: {
@@ -462,10 +486,10 @@ const DIGEST_MESSAGES = {
     staticLabel: 'Static overhead',
     stepWord: 'step',
     noAction: '→ No action needed.',
-    resetSuffix: (m) => (m ? ` · reset ${m}m` : ''),
+    resetSuffix: (m) => (m ? ` · reset ${formatCompactDuration('en', m * 60)}` : ''),
     handoffAction: 'Context near limit: start a fresh session with Smart Handoff.',
     quotaLowAction: (pool, pct, m) =>
-      `Quota "${pool}" at ${pct}%${m ? ` (resets in ${m}m)` : ''}: switch model/account or wait.`,
+      `Quota "${pool}" at ${pct}%${m ? ` (resets in ${formatCompactDuration('en', m * 60)})` : ''}: switch model/account or wait.`,
     staticAction: (tok) => `Static overhead ~${tok}/step: disable unused plugins/MCP.`,
   },
   zh: {
@@ -476,10 +500,10 @@ const DIGEST_MESSAGES = {
     staticLabel: '静态开销',
     stepWord: '步',
     noAction: '→ 无需额外操作。',
-    resetSuffix: (m) => (m ? ` · ${m}分后重置` : ''),
+    resetSuffix: (m) => (m ? ` · ${formatCompactDuration('zh', m * 60)}后重置` : ''),
     handoffAction: '上下文接近上限：请使用 Smart Handoff 开启轻量新会话。',
     quotaLowAction: (pool, pct, m) =>
-      `配额 "${pool}" 仅剩 ${pct}%${m ? `（${m}分后重置）` : ''}：请切换模型/账号或等待重置。`,
+      `配额 "${pool}" 仅剩 ${pct}%${m ? `（${formatCompactDuration('zh', m * 60)}后重置）` : ''}：请切换模型/账号或等待重置。`,
     staticAction: (tok) => `静态开销 ~${tok}/步：建议关闭不常用插件/MCP。`,
   },
   ja: {
@@ -490,10 +514,10 @@ const DIGEST_MESSAGES = {
     staticLabel: '静的オーバーヘッド',
     stepWord: 'ステップ',
     noAction: '→ 対応不要です。',
-    resetSuffix: (m) => (m ? ` · ${m}分後リセット` : ''),
+    resetSuffix: (m) => (m ? ` · ${formatCompactDuration('ja', m * 60)}後リセット` : ''),
     handoffAction: 'コンテキスト上限間近：Smart Handoff で新規セッションへ移行してください。',
     quotaLowAction: (pool, pct, m) =>
-      `クォータ "${pool}" 残り ${pct}%${m ? `（${m}分後にリセット）` : ''}：モデル/アカウント切替または待機。`,
+      `クォータ "${pool}" 残り ${pct}%${m ? `（${formatCompactDuration('ja', m * 60)}後にリセット）` : ''}：モデル/アカウント切替または待機。`,
     staticAction: (tok) => `静的負荷 ~${tok}/ステップ：未使用のプラグイン/MCPを無効化してください。`,
   },
   ko: {
@@ -504,10 +528,10 @@ const DIGEST_MESSAGES = {
     staticLabel: '정적 오버헤드',
     stepWord: '단계',
     noAction: '→ 추가 조치 필요 없음.',
-    resetSuffix: (m) => (m ? ` · ${m}분 후 초기화` : ''),
+    resetSuffix: (m) => (m ? ` · ${formatCompactDuration('ko', m * 60)} 후 초기화` : ''),
     handoffAction: '컨텍스트 한도 임박: Smart Handoff로 새 세션을 시작하세요.',
     quotaLowAction: (pool, pct, m) =>
-      `할당량 "${pool}" ${pct}% 남음${m ? ` (${m}분 후 초기화)` : ''}: 모델/계정을 전환하거나 대기하세요.`,
+      `할당량 "${pool}" ${pct}% 남음${m ? ` (${formatCompactDuration('ko', m * 60)} 후 초기화)` : ''}: 모델/계정을 전환하거나 대기하세요.`,
     staticAction: (tok) => `정적 부하 ~${tok}/단계: 미사용 플러그인/MCP를 끄세요.`,
   },
   es: {
@@ -518,10 +542,10 @@ const DIGEST_MESSAGES = {
     staticLabel: 'Sobrecarga estática',
     stepWord: 'paso',
     noAction: '→ No se requiere acción.',
-    resetSuffix: (m) => (m ? ` · reinicio ${m}m` : ''),
+    resetSuffix: (m) => (m ? ` · reinicio ${formatCompactDuration('es', m * 60)}` : ''),
     handoffAction: 'Contexto cerca del límite: inicia una sesión nueva con Smart Handoff.',
     quotaLowAction: (pool, pct, m) =>
-      `Cuota "${pool}" al ${pct}%${m ? ` (reinicia en ${m}m)` : ''}: cambia de modelo/cuenta o espera.`,
+      `Cuota "${pool}" al ${pct}%${m ? ` (reinicia en ${formatCompactDuration('es', m * 60)})` : ''}: cambia de modelo/cuenta o espera.`,
     staticAction: (tok) => `Sobrecarga estática ~${tok}/paso: desactiva plugins/MCP sin uso.`,
   },
 };
@@ -589,4 +613,119 @@ const EXPORTER_MESSAGES = {
 
 export function getExporterStrings(lang) {
   return pick(EXPORTER_MESSAGES, lang);
+}
+
+const FORECAST_BUDGET_MESSAGES = {
+  vi: {
+    periodDaily: 'ngày',
+    periodMonthly: 'tháng',
+    window5h: '5 giờ',
+    windowWeekly: 'tuần',
+    quotaExhausted: ({ pool, win, reset }) =>
+      `Quota ${pool} (${win}) đã cạn 0%${reset ? ` · chờ reset sau ${reset}` : ''}.`,
+    quotaBurnAlert: ({ pool, win, eta, ahead, rate }) =>
+      `Dự báo ${pool} (${win}) cạn sau ~${eta}, sớm hơn mốc reset ${ahead} (${rate}%/giờ).`,
+    switchModelHint: ({ suggested, savingsPct, altPool, altPct }) =>
+      `Gợi ý: chuyển sang ${suggested} (tiết kiệm ~${savingsPct}% chi phí)${altPool ? ` hoặc dùng pool ${altPool} (còn ${altPct}%)` : ''}.`,
+    budgetExceeded: ({ periodLabel, spent, budget, pct }) =>
+      `Đã vượt ngân sách ${periodLabel}: ${spent} / ${budget} (${pct}%).`,
+    budgetWarn: ({ periodLabel, spent, budget, pct }) =>
+      `Ngân sách ${periodLabel} đã dùng ${pct}%: ${spent} / ${budget}.`,
+    budgetDigestLine: ({ periodLabel, spent, budget, pct }) =>
+      `Ngân sách ${periodLabel}: ${spent}/${budget} (${pct}%)`,
+  },
+  en: {
+    periodDaily: 'daily',
+    periodMonthly: 'monthly',
+    window5h: '5h',
+    windowWeekly: 'weekly',
+    quotaExhausted: ({ pool, win, reset }) =>
+      `${pool} (${win}) quota exhausted at 0%${reset ? ` · resets in ${reset}` : ''}.`,
+    quotaBurnAlert: ({ pool, win, eta, ahead, rate }) =>
+      `${pool} (${win}) projected to exhaust in ~${eta}, ${ahead} before reset (${rate}%/h).`,
+    switchModelHint: ({ suggested, savingsPct, altPool, altPct }) =>
+      `Tip: switch to ${suggested} (~${savingsPct}% lower cost)${altPool ? ` or use ${altPool} (${altPct}% left)` : ''}.`,
+    budgetExceeded: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel.charAt(0).toUpperCase() + periodLabel.slice(1)} budget exceeded: ${spent} / ${budget} (${pct}%).`,
+    budgetWarn: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel.charAt(0).toUpperCase() + periodLabel.slice(1)} budget at ${pct}%: ${spent} / ${budget}.`,
+    budgetDigestLine: ({ periodLabel, spent, budget, pct }) =>
+      `Budget (${periodLabel}): ${spent}/${budget} (${pct}%)`,
+  },
+  zh: {
+    periodDaily: '每日',
+    periodMonthly: '每月',
+    window5h: '5小时',
+    windowWeekly: '每周',
+    quotaExhausted: ({ pool, win, reset }) =>
+      `${pool}（${win}）配额已耗尽（0%）${reset ? ` · ${reset}后重置` : ''}。`,
+    quotaBurnAlert: ({ pool, win, eta, ahead, rate }) =>
+      `预计 ${pool}（${win}）将在约 ${eta} 后耗尽，比重置早 ${ahead}（${rate}%/小时）。`,
+    switchModelHint: ({ suggested, savingsPct, altPool, altPct }) =>
+      `建议：改用 ${suggested}（可省约 ${savingsPct}% 费用）${altPool ? `，或切换至 ${altPool}（剩余 ${altPct}%）` : ''}。`,
+    budgetExceeded: ({ periodLabel, spent, budget, pct }) =>
+      `已超出${periodLabel}预算：${spent} / ${budget}（${pct}%）。`,
+    budgetWarn: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel}预算已使用 ${pct}%：${spent} / ${budget}。`,
+    budgetDigestLine: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel}预算: ${spent}/${budget} (${pct}%)`,
+  },
+  ja: {
+    periodDaily: '日次',
+    periodMonthly: '月次',
+    window5h: '5時間',
+    windowWeekly: '週間',
+    quotaExhausted: ({ pool, win, reset }) =>
+      `${pool}（${win}）クォータが 0% に達しました${reset ? ` · ${reset}後リセット` : ''}。`,
+    quotaBurnAlert: ({ pool, win, eta, ahead, rate }) =>
+      `${pool}（${win}）は約 ${eta} 後に枯渇予測（リセットより ${ahead} 早い · ${rate}%/時）。`,
+    switchModelHint: ({ suggested, savingsPct, altPool, altPct }) =>
+      `提案: ${suggested} へ切替（約 ${savingsPct}% 節約）${altPool ? `、または ${altPool}（残 ${altPct}%）を利用` : ''}。`,
+    budgetExceeded: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel}予算を超過しました: ${spent} / ${budget}（${pct}%）。`,
+    budgetWarn: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel}予算を ${pct}% 使用中: ${spent} / ${budget}。`,
+    budgetDigestLine: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel}予算: ${spent}/${budget} (${pct}%)`,
+  },
+  ko: {
+    periodDaily: '일간',
+    periodMonthly: '월간',
+    window5h: '5시간',
+    windowWeekly: '주간',
+    quotaExhausted: ({ pool, win, reset }) =>
+      `${pool}(${win}) 할당량이 0%로 소진되었습니다${reset ? ` · ${reset} 후 초기화` : ''}.`,
+    quotaBurnAlert: ({ pool, win, eta, ahead, rate }) =>
+      `${pool}(${win}) 약 ${eta} 후 소진 예상(초기화보다 ${ahead} 빠름 · ${rate}%/시간).`,
+    switchModelHint: ({ suggested, savingsPct, altPool, altPct }) =>
+      `팁: ${suggested}로 전환(약 ${savingsPct}% 절감)${altPool ? ` 또는 ${altPool}(${altPct}% 남음) 사용` : ''}.`,
+    budgetExceeded: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel} 예산을 초과했습니다: ${spent} / ${budget} (${pct}%).`,
+    budgetWarn: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel} 예산 ${pct}% 사용: ${spent} / ${budget}.`,
+    budgetDigestLine: ({ periodLabel, spent, budget, pct }) =>
+      `${periodLabel} 예산: ${spent}/${budget} (${pct}%)`,
+  },
+  es: {
+    periodDaily: 'diario',
+    periodMonthly: 'mensual',
+    window5h: '5h',
+    windowWeekly: 'semanal',
+    quotaExhausted: ({ pool, win, reset }) =>
+      `Cuota ${pool} (${win}) agotada al 0%${reset ? ` · reinicia en ${reset}` : ''}.`,
+    quotaBurnAlert: ({ pool, win, eta, ahead, rate }) =>
+      `${pool} (${win}) se agotaría en ~${eta}, ${ahead} antes del reinicio (${rate}%/h).`,
+    switchModelHint: ({ suggested, savingsPct, altPool, altPct }) =>
+      `Sugerencia: cambia a ${suggested} (~${savingsPct}% menos costo)${altPool ? ` o usa ${altPool} (${altPct}% disp.)` : ''}.`,
+    budgetExceeded: ({ periodLabel, spent, budget, pct }) =>
+      `Presupuesto ${periodLabel} excedido: ${spent} / ${budget} (${pct}%).`,
+    budgetWarn: ({ periodLabel, spent, budget, pct }) =>
+      `Presupuesto ${periodLabel} al ${pct}%: ${spent} / ${budget}.`,
+    budgetDigestLine: ({ periodLabel, spent, budget, pct }) =>
+      `Presupuesto ${periodLabel}: ${spent}/${budget} (${pct}%)`,
+  },
+};
+
+export function getForecastBudgetStrings(lang) {
+  return pick(FORECAST_BUDGET_MESSAGES, lang);
 }

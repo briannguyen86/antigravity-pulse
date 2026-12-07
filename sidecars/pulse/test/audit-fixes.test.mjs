@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getRuntimePaths, normalizeSettings, SUPPORTED_LANGUAGES } from '../backend/config.mjs';
+import { detectSystemLanguage, getRuntimePaths, normalizeSettings, SUPPORTED_LANGUAGES } from '../backend/config.mjs';
 import { buildDigestFromReports, buildTopSteps } from '../backend/digest.mjs';
 import { exportSessionMarkdown } from '../backend/exporter.mjs';
 import { buildSmartHandoff } from '../backend/handoff-builder.mjs';
@@ -165,7 +165,7 @@ test('6-language backend & settings sanitization: all 6 languages and HTTPS-only
   assert.equal(normalizeSettings({ language: 'ja' }).language, 'ja');
   assert.equal(normalizeSettings({ language: 'ko' }).language, 'ko');
   assert.equal(normalizeSettings({ language: 'es' }).language, 'es');
-  assert.equal(normalizeSettings({ language: 'xx' }).language, 'vi');
+  assert.equal(normalizeSettings({ language: 'xx' }).language, detectSystemLanguage());
   assert.equal(normalizeSettings({ supportUrl: 'https://buymeacoffee.com/demo' }).supportUrl, 'https://buymeacoffee.com/demo');
   assert.equal(normalizeSettings({ supportUrl: 'javascript:alert(1)' }).supportUrl, '');
   assert.equal(normalizeSettings({ supportUrl: 'http://insecure.example' }).supportUrl, '');

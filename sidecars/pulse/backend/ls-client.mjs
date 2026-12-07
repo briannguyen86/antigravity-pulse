@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import { basename, join } from 'node:path';
-import { getRuntimePaths, maskEmail } from './config.mjs';
+import { UUID_RE, getRuntimePaths, maskEmail } from './config.mjs';
 
 const QUOTA_CACHE_TTL_MS = 10_000;
 const HUB_DISCOVERY_COOLDOWN_MS = 4_000;
+const EMPTY_EMAIL_REPROBE_COOLDOWN_MS = 15_000;
 
 let runtimeEndpoint = {
   hubId: '',
@@ -28,6 +29,7 @@ let probedHubsCache = [];
 /** selectionKey -> in-flight discovery promise (coalesces concurrent callers per selection). */
 const inFlightDiscoveries = new Map();
 let lastIdentityKey = null;
+let lastEmptyEmailReprobeMs = 0;
 
 function emptyQuotaCache() {
   return {
@@ -581,24 +583,50 @@ export async function callLsRpc(method, body = {}, timeoutMs = 4000, options = {
 export async function checkIdentity(options = {}) {
   let ep = await ensureHubConnection({ ...options, force: false });
   let email = '';
+  let tierName = ep.tierName || '';
+  let rpcReachable = false;
+
   if (ep.baseUrl) {
     try {
       const res = await postLsRpcRaw(ep.baseUrl, ep.csrfToken, 'GetUserStatus', {}, 1500);
       if (res.ok) {
+        rpcReachable = true;
         const j = await res.json().catch(() => null);
-        email = String(j?.userStatus?.email || '').trim();
+        const us = j?.userStatus || null;
+        email = String(us?.email || '').trim();
+        tierName = String(us?.userTier?.name || us?.planStatus?.planInfo?.planName || '').trim();
       }
     } catch {
       // endpoint unreachable -> fall through to forced re-discovery
     }
-    if (!email) {
+
+    if (!rpcReachable) {
       ep = await ensureHubConnection({ ...options, force: true });
       email = ep.email || '';
+      tierName = ep.tierName || '';
+    } else if (!email) {
+      // Hub responded HTTP 200 without an email (signed out or still initializing).
+      // Throttle cross-hub re-probing to avoid a probe storm on every 3s UI poll.
+      const now = Date.now();
+      if (now - lastEmptyEmailReprobeMs >= EMPTY_EMAIL_REPROBE_COOLDOWN_MS) {
+        lastEmptyEmailReprobeMs = now;
+        ep = await ensureHubConnection({ ...options, force: true });
+        email = ep.email || '';
+        tierName = ep.tierName || '';
+      }
+    } else {
+      lastEmptyEmailReprobeMs = 0;
     }
   }
-  if (ep.baseUrl && email && email !== ep.email) {
-    ep.email = email;
-    ep.emailMasked = maskEmail(email);
+
+  if (ep.baseUrl && runtimeEndpoint === ep) {
+    if (email !== ep.email) {
+      ep.email = email;
+      ep.emailMasked = maskEmail(email);
+    }
+    if (tierName !== ep.tierName) {
+      ep.tierName = tierName;
+    }
   }
   const rawKey = `${ep.hubId}|${email.toLowerCase()}`;
   const identityKey = createHash('sha1').update(rawKey).digest('hex').slice(0, 12);
@@ -737,10 +765,59 @@ export async function fetchLiveTrajectory(cascadeId, options = {}) {
   }
 }
 
+export async function fetchLiveTrajectoryCandidates(options = {}) {
+  try {
+    const ep = await ensureHubConnection({ ...options, force: false });
+    if (!ep.baseUrl) return { hubId: '', hubSource: '', candidates: [] };
+    const res = await callLsRpc('GetAllCascadeTrajectories', {}, 1800, options);
+    const summaries = res?.trajectorySummaries;
+    if (!summaries || typeof summaries !== 'object') {
+      return { hubId: ep.hubId || '', hubSource: ep.source || '', candidates: [] };
+    }
+    const normTargetWs = Array.isArray(options.workspaceUris)
+      ? options.workspaceUris.map(normalizeWsUri).filter(Boolean)
+      : [];
+
+    const candidates = [];
+    for (const [key, summary] of Object.entries(summaries)) {
+      const rawId = UUID_RE.test(key)
+        ? key
+        : UUID_RE.test(String(summary?.trajectoryId || ''))
+          ? String(summary.trajectoryId)
+          : '';
+      if (!rawId) continue;
+      const wsList = Array.isArray(summary?.workspaces)
+        ? summary.workspaces.map((w) => normalizeWsUri(w?.workspaceFolderAbsoluteUri)).filter(Boolean)
+        : [];
+      const wsMatched =
+        normTargetWs.length > 0 &&
+        wsList.some((hw) =>
+          normTargetWs.some((tw) => hw === tw || hw.startsWith(`${tw}/`) || tw.startsWith(`${hw}/`))
+        );
+      const tsMs =
+        Date.parse(summary?.lastModifiedTime || summary?.lastUserInputTime || summary?.createdTime || '') || 0;
+      candidates.push({
+        id: rawId.toLowerCase(),
+        wsMatched,
+        tsMs,
+      });
+    }
+    candidates.sort((a, b) => Number(b.wsMatched) - Number(a.wsMatched) || b.tsMs - a.tsMs);
+    return {
+      hubId: ep.hubId || '',
+      hubSource: ep.source || '',
+      candidates,
+    };
+  } catch {
+    return { hubId: '', hubSource: '', candidates: [] };
+  }
+}
+
 export function resetLsClientCacheForTest() {
   inFlightDiscoveries.clear();
   probedHubsCache = [];
   lastIdentityKey = null;
+  lastEmptyEmailReprobeMs = 0;
   runtimeEndpoint = emptyEndpoint('', 0);
   quotaCache = emptyQuotaCache();
 }

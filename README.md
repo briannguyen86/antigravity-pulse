@@ -17,11 +17,11 @@
 Copy or clone this repository into `~/.gemini/config/plugins/antigravity-pulse`, enable **Antigravity Pulse** under **Customizations → Installed**, then open `+` in the right pane (`AUX_PANE`) → **Antigravity Pulse**.
 
 ### 2. Antigravity IDE / VS Code (`.vsix`)
-Install the prebuilt zero-dependency extension from `dist/antigravity-pulse-ide-1.1.0.vsix`:
-- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose `dist/antigravity-pulse-ide-1.1.0.vsix`
+Download the prebuilt zero-dependency `.vsix` from **[GitHub Releases](https://github.com/briannguyen86/antigravity-pulse/releases/latest)** (or directly: [`antigravity-pulse-ide-1.1.0.vsix`](https://github.com/briannguyen86/antigravity-pulse/raw/main/dist/antigravity-pulse-ide-1.1.0.vsix)):
+- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose the downloaded `antigravity-pulse-ide-1.1.0.vsix`
 - **CLI**:
   ```bash
-  antigravity-ide --install-extension dist/antigravity-pulse-ide-1.1.0.vsix
+  antigravity-ide --install-extension antigravity-pulse-ide-1.1.0.vsix
   ```
 
 ### 3. Standalone Web Dashboard

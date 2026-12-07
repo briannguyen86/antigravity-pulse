@@ -125,17 +125,17 @@ test('Quota tab hides hub-switcher when all windows share one active account and
   const respond = (url) => {
     const p = String(url).split('?')[0];
     let body = {};
-    if (p === '/api/identity') body = { identity_key: 'AAA', email_masked: 'da****@gmail.com', connected: true };
+    if (p === '/api/identity') body = { identity_key: 'AAA', email_masked: 'de****@example.com', connected: true };
     else if (p === '/api/settings') body = { language: 'vi', usdToVnd: 25500, pollIntervalMs: 60000, selectedHubId: 'pid:1420:58624' };
     else if (p === '/api/health') body = { ok: true, ls_connected: true };
     else if (p === '/api/quota') {
       body = {
         connected: true,
-        account: { email_masked: 'da****@gmail.com', tier_name: 'Google AI Pro' },
+        account: { email_masked: 'de****@example.com', tier_name: 'Google AI Pro' },
         pools: [],
         model_quotas: [],
         available_accounts: [
-          { hub_id: 'env', email_masked: 'da****@gmail.com', tier_name: 'Google AI Pro', window_count: 3, workspace_names: ['w1', 'w2'], active: true },
+          { hub_id: 'env', email_masked: 'de****@example.com', tier_name: 'Google AI Pro', window_count: 3, workspace_names: ['w1', 'w2'], active: true },
         ],
       };
     } else if (p === '/api/session') body = { error: 'no-conversation' };

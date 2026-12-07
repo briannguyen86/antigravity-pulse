@@ -46,9 +46,8 @@ node sidecars/pulse/scripts/pulse-cli.mjs budget --lang en
 All UI controls, backend optimum/trend/forecast diagnostics, Smart Handoff prompts, CLI digests, Markdown exports, token auth login, and IDE Status Bar tooltips natively support:
 `en` (English) · `vi` (Tiếng Việt) · `zh` (简体中文) · `ja` (日本語) · `ko` (한국어) · `es` (Español)
 
-## Publishing & Contributing
-- **GitHub Releases & Marketplaces**: Push a git tag `v1.1.0` to trigger [.github/workflows/ci-release.yml](./.github/workflows/ci-release.yml), which builds `.vsix`, `.zip`, and `SHA256SUMS.txt` across Linux/Windows/macOS (plus optional `OVSX_PAT` / `VSCE_PAT` publishing to Open VSX & VS Code Marketplace).
-- **Pull Requests**: Zero `npm install` needed — run `node --test "test/*.test.mjs"` inside `sidecars/pulse/` before submitting pricing updates (`pricing-catalog.json`) or new translations.
+## Contributing
+- Zero `npm install` needed — run `node --test "test/*.test.mjs"` inside `sidecars/pulse/` before opening a Pull Request for pricing updates (`pricing-catalog.json`), bug fixes, or new translations.
 
 ## Privacy & Security Guarantee
 - **Zero external packages**: 100% pure Node.js built-ins; no third-party telemetry or network calls outside loopback Language Server hubs.

@@ -288,14 +288,14 @@ test('available_accounts groups multiple windows signed into the same account in
     email: 'shared@example.com',
     tierName: 'Google AI Pro',
     remainingFraction: 0.9,
-    workspaceUri: 'file:///c:/workspace/01-affiliate-ecosystem',
+    workspaceUri: 'file:///c:/workspace/workspace-alpha',
     expectedToken: 'tok-a1',
   });
   const hubA2 = await startMockLsHub({
     email: 'shared@example.com',
     tierName: 'Google AI Pro',
     remainingFraction: 0.9,
-    workspaceUri: 'file:///c:/workspace/03-reviewhub-local-seo',
+    workspaceUri: 'file:///c:/workspace/workspace-beta',
     expectedToken: 'tok-a2',
   });
   const hubB = await startMockLsHub({
@@ -316,7 +316,7 @@ test('available_accounts groups multiple windows signed into the same account in
       paths,
       env: {},
       mode: 'ide-webview',
-      workspaceUris: ['file:///c:/workspace/03-reviewhub-local-seo'],
+      workspaceUris: ['file:///c:/workspace/workspace-beta'],
     });
     const report = buildQuotaReport(state);
     assert.equal(report.available_accounts.length, 2);
@@ -324,8 +324,8 @@ test('available_accounts groups multiple windows signed into the same account in
     assert.ok(shared);
     assert.equal(shared.window_count, 2);
     assert.equal(shared.active, true);
-    assert.ok(shared.workspace_names.includes('01-affiliate-ecosystem'));
-    assert.ok(shared.workspace_names.includes('03-reviewhub-local-seo'));
+    assert.ok(shared.workspace_names.includes('workspace-alpha'));
+    assert.ok(shared.workspace_names.includes('workspace-beta'));
   } finally {
     resetLsClientCacheForTest();
     await hubA1.stop().catch(() => null);

@@ -55,9 +55,9 @@ All UI controls, backend optimum/trend/forecast diagnostics, Smart Handoff promp
 - **Secret-safe by design**: Email addresses are masked (`de****@example.com`), CSRF tokens are never serialized to the browser or disk, and the Static Overhead Auditor reads MCP server names only without ever inspecting `env`, headers, or credentials.
 
 ## Support
-Antigravity Pulse is free and MIT-licensed. If it saves you tokens or money:
-- Configure your own link anytime in `plugin.json` (`"supportUrl"`) or inside **Settings → Support / Buy me a coffee URL (HTTPS)**.
-- Or customize the default project page before publishing your fork!
+Antigravity Pulse is 100% free and MIT-licensed. If it saves you tokens or helps control your AI spend:
+- Give the repository a ⭐ **Star** on GitHub or share feedback via [Issues](https://github.com/briannguyen86/antigravity-pulse/issues).
+- Sponsorship / Buy Me a Coffee link will be added here soon.
 
 ---
 

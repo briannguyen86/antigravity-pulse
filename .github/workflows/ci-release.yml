@@ -32,7 +32,7 @@ jobs:
 
       - name: Run zero-dependency test suite
         working-directory: sidecars/pulse
-        run: node --test "test/*.test.mjs"
+        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readdirSync('test').filter(f=>f.endsWith('.test.mjs')).sort().map(f=>'test/'+f);process.exit(cp.spawnSync(process.execPath,['--test',...files],{stdio:'inherit'}).status??1);"
 
       - name: Verify CLI digest & budget
         working-directory: sidecars/pulse

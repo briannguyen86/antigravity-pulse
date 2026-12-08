@@ -56,7 +56,10 @@ All UI controls, backend optimum/trend/forecast diagnostics, Smart Handoff promp
 ## Support
 Antigravity Pulse is 100% free and MIT-licensed. If it saves you tokens or helps control your AI spend:
 - Give the repository a ⭐ **Star** on GitHub or share feedback via [Issues](https://github.com/briannguyen86/antigravity-pulse/issues).
-- Sponsorship / Buy Me a Coffee link will be added here soon.
+- 🌍 **International:** [Buy me a coffee on Ko-fi](https://ko-fi.com/briannguyen86/tip) (PayPal / Visa / Mastercard)
+- 🇻🇳 **Việt Nam (VietQR — BIDV / Napas 247):**
+
+<img src="assets/vietqr.png" alt="VietQR BIDV Support" width="220" />
 
 ---
 

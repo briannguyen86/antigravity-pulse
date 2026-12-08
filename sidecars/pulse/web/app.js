@@ -1623,11 +1623,6 @@ function renderSettingsTab() {
             <option value="10000" ${s.pollIntervalMs === 10000 ? 'selected' : ''}>10s</option>
           </select>
         </div>
-        <div class="field">
-          <label for="setSupportUrl">${esc(tr.setSupportUrl)}</label>
-          <input id="setSupportUrl" name="supportUrl" type="url" placeholder="https://buymeacoffee.com/..." value="${esc(s.supportUrl || '')}" />
-          <span class="field-hint">${esc(tr.setSupportUrlHint)}</span>
-        </div>
         <div class="field" style="padding-top:6px;border-top:1px solid var(--line)">
           <strong style="font-size:12px">${esc(tr.setBudgetSection)}</strong>
         </div>
@@ -1715,7 +1710,6 @@ function renderSettingsTab() {
       ...(localCurrency === 'VND' && Number.isFinite(fxRate) ? { usdToVnd: Math.round(fxRate) } : {}),
       ctxCritMode: fd.get('ctxCritMode'),
       pollIntervalMs: Number(fd.get('pollIntervalMs')),
-      supportUrl: String(fd.get('supportUrl') || '').trim(),
       dailyBudgetUsd: Number(fd.get('dailyBudgetUsd') || 0),
       monthlyBudgetUsd: Number(fd.get('monthlyBudgetUsd') || 0),
       budgetWarnPct: Number(fd.get('budgetWarnPct') || 80),

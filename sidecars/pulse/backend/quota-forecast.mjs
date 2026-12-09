@@ -271,15 +271,32 @@ export function computeBucketForecast(samples, bucket, win = '5h', nowMs = Date.
 export function buildModelSwitchHint(pool, allPools = [], language = 'vi') {
   const L = getForecastBudgetStrings(language);
   const key = String(pool?.pool_key || '');
+  const currentRem = Number(pool?.tightest_remaining_pct ?? 100);
+  const isExhausted = currentRem <= 0;
+  const minAltPct = isExhausted ? 0.01 : 20;
   const alt = (allPools || [])
-    .filter((p) => p && p.pool_key !== key && Number(p.tightest_remaining_pct ?? 0) >= 40)
+    .filter((p) => {
+      if (!p || p.pool_key === key) return false;
+      const rem = Number(p.tightest_remaining_pct ?? 0);
+      return isExhausted ? rem > 0 : rem >= minAltPct && rem > currentRem;
+    })
     .sort((a, b) => Number(b.tightest_remaining_pct ?? 0) - Number(a.tightest_remaining_pct ?? 0))[0];
+
+  if (isExhausted && !alt) return '';
 
   let suggested = 'Gemini 4 Hydrogen';
   let savingsPct = 50;
   if (key === 'Claude & GPT') {
-    suggested = alt && alt.pool_key === 'Gemini' ? 'Gemini 4 Hydrogen' : 'Claude Sonnet 5.5';
-    savingsPct = alt && alt.pool_key === 'Gemini' ? 60 : 50;
+    const useExternalGemini = isExhausted || Boolean(alt && /gemini|carbon|argon/i.test(alt.pool_key));
+    suggested = useExternalGemini
+      ? alt?.pool_key === 'Carbon'
+        ? 'Gemini 4 Carbon'
+        : 'Gemini 4 Hydrogen'
+      : 'Claude Sonnet 5.5';
+    savingsPct = useExternalGemini ? 60 : 50;
+  } else if (isExhausted && alt?.pool_key === 'Claude & GPT') {
+    suggested = 'Claude Sonnet 5.5';
+    savingsPct = 50;
   } else if (key === 'Carbon' || key === 'Argon') {
     suggested = 'Gemini 4 Hydrogen';
     savingsPct = 62;

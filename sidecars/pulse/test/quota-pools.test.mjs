@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { getRuntimePaths } from '../backend/config.mjs';
 import { fetchLiveQuotaState, resetLsClientCacheForTest } from '../backend/ls-client.mjs';
 import { buildQuotaReport, normalizeQuotaFraction } from '../backend/quota-pools.mjs';
+import { buildModelSwitchHint } from '../backend/quota-forecast.mjs';
 import { handleApiRoute } from '../backend/router.mjs';
 
 test('normalizeQuotaFraction handles Proto3 omitted zero when resetTime is in future', () => {
@@ -333,4 +334,77 @@ test('available_accounts groups multiple windows signed into the same account in
     await hubB.stop().catch(() => null);
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('exhausted weekly pool caps per-model quotaInfo 100% down to 0%, marks exhausted, and recommends an external available pool', () => {
+  const now = Date.parse('2026-12-09T02:20:00Z');
+  const liveState = {
+    connected: true,
+    isStale: false,
+    fetchedAtMs: now,
+    quotaSummary: {
+      groups: [
+        {
+          displayName: 'Gemini Models',
+          description: 'Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen',
+          buckets: [
+            { bucketId: 'gemini-weekly', window: 'weekly', remainingFraction: 0.123, resetTime: '2026-12-14T14:20:00Z' },
+            { bucketId: 'gemini-5h', window: '5h', remainingFraction: 0.222, resetTime: '2026-12-09T06:40:00Z' },
+          ],
+        },
+        {
+          displayName: 'Claude and GPT models',
+          description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5',
+          buckets: [
+            { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 0, resetTime: '2026-12-10T08:20:00Z' },
+            { bucketId: '3p-5h', window: '5h', remainingFraction: 1, disabled: true },
+          ],
+        },
+      ],
+    },
+    userStatus: {
+      email: 'developer@example.com',
+      userTier: { id: 'pro', name: 'Google AI Pro' },
+      cascadeModelConfigData: {
+        clientModelConfigs: [
+          {
+            label: 'Gemini 4 Carbon (Medium)',
+            modelId: 'gemini-4-carbon-medium',
+            quotaInfo: { remainingFraction: 0.266, resetTime: '2026-12-09T06:40:00Z' },
+          },
+          {
+            label: 'Claude Opus 5.5 (Low)',
+            modelId: 'claude-opus-5-5-low',
+            quotaInfo: { remainingFraction: 1, resetTime: '2026-12-09T07:20:00Z' },
+          },
+        ],
+      },
+    },
+  };
+
+  const report = buildQuotaReport(liveState, now);
+  const geminiPool = report.pools.find((p) => p.pool_key === 'Gemini');
+  const claudePool = report.pools.find((p) => p.pool_key === 'Claude & GPT');
+
+  assert.ok(geminiPool.models.includes('Gemini 4 Carbon (Medium)'));
+  assert.equal(claudePool.tightest_remaining_pct, 0);
+  // 5h disabled bucket inherits weekly reset timer instead of null/0
+  assert.equal(claudePool.bucket_5h.reset_in_sec, 30 * 3600);
+
+  const carbonRow = report.model_quotas.find((m) => m.model_id === 'gemini-4-carbon-medium');
+  assert.equal(carbonRow.pool_key, 'Gemini');
+  assert.equal(carbonRow.available, true);
+  assert.equal(carbonRow.exhausted, false);
+  assert.equal(carbonRow.remaining_pct, 12.3);
+
+  const claudeRow = report.model_quotas.find((m) => m.model_id === 'claude-opus-5-5-low');
+  assert.equal(claudeRow.available, false);
+  assert.equal(claudeRow.exhausted, true);
+  assert.equal(claudeRow.remaining_pct, 0);
+  assert.equal(claudeRow.reset_in_sec, 30 * 3600);
+
+  const hint = buildModelSwitchHint(claudePool, report.pools, 'vi');
+  assert.doesNotMatch(hint, /Claude Sonnet/i);
+  assert.match(hint, /Gemini 4 Hydrogen/);
+  assert.match(hint, /Gemini Models/);
 });

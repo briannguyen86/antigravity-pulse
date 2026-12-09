@@ -1323,8 +1323,8 @@ function renderQuotaTab() {
         <strong>${esc(m.label)}</strong>
         ${m.tag_title ? `<span class="pill" style="margin-left:4px">${esc(m.tag_title)}</span>` : ''}
       </td>
-      <td data-value="${m.available ? 1 : 0}">
-        <span class="pill ${m.available ? 'model' : ''}">${esc(m.available ? tr.available : tr.unavailable)}</span>
+      <td data-value="${m.available ? 2 : m.exhausted ? 1 : 0}">
+        <span class="pill ${m.available ? 'model' : m.exhausted ? 'bad' : ''}">${esc(m.available ? tr.available : m.exhausted ? tr.burnExhausted : tr.unavailable)}</span>
       </td>
       <td class="num" data-value="${m.remaining_pct ?? -1}">${m.remaining_pct != null ? `${m.remaining_pct}%` : '—'}</td>
       <td class="num" data-value="${m.reset_in_sec || 0}">${m.reset_in_sec ? esc(fmtCountdown(m.reset_in_sec)) : '—'}</td>
@@ -2079,7 +2079,7 @@ async function loadQuota(forceRefresh = false, manual = false) {
       })),
       budget: data.budget ? [data.budget.overall_status, data.budget.daily?.spent_usd, data.budget.monthly?.spent_usd] : null,
       alerts: (data.alerts || []).map((a) => a.alert_key),
-      mq: (data.model_quotas || []).map((m) => [m.model_id, m.available, m.remaining_pct]),
+      mq: (data.model_quotas || []).map((m) => [m.model_id, m.available, m.exhausted, m.remaining_pct, m.reset_in_sec]),
     });
     const changed = sig !== state.lastQuotaSig;
     state.lastQuotaSig = manual ? '' : sig;

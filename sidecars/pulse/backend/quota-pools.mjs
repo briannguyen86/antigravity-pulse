@@ -125,6 +125,58 @@ export function buildQuotaReport(liveState, nowMs = Date.now()) {
     }
   }
 
+  for (const builder of poolBuilders.values()) {
+    if (
+      builder.bucket_5h &&
+      builder.bucket_weekly &&
+      builder.bucket_5h.remaining_pct <= 0 &&
+      !builder.bucket_5h.reset_time &&
+      builder.bucket_weekly.remaining_pct <= 0 &&
+      builder.bucket_weekly.reset_time
+    ) {
+      builder.bucket_5h = {
+        ...builder.bucket_5h,
+        reset_time: builder.bucket_weekly.reset_time,
+        reset_in_sec: builder.bucket_weekly.reset_in_sec,
+      };
+    }
+  }
+
+  function resolveEffectiveModelQuota(normQuota, matchedPool) {
+    if (!normQuota) return null;
+    if (!matchedPool) return normQuota;
+
+    const candidates = [];
+    const b5 = matchedPool.bucket_5h;
+    const bw = matchedPool.bucket_weekly;
+
+    if (b5) {
+      const normResetMs = normQuota.reset_time ? parseIsoMs(normQuota.reset_time) : 0;
+      const sameWindowAs5h =
+        (normQuota.reset_time && b5.reset_time && normQuota.reset_time === b5.reset_time) ||
+        (normResetMs > 0 && normResetMs <= nowMs);
+      if (!sameWindowAs5h) candidates.push(normQuota);
+      candidates.push(b5);
+    } else {
+      candidates.push(normQuota);
+    }
+    if (bw) candidates.push(bw);
+
+    let tightest = candidates[0];
+    for (let i = 1; i < candidates.length; i++) {
+      const c = candidates[i];
+      if (c.remaining_pct < tightest.remaining_pct) {
+        tightest = c;
+      } else if (
+        c.remaining_pct === tightest.remaining_pct &&
+        (c.reset_in_sec || 0) > (tightest.reset_in_sec || 0)
+      ) {
+        tightest = c;
+      }
+    }
+    return tightest;
+  }
+
   const clientConfigs =
     userStatus?.cascadeModelConfigData?.clientModelConfigs ||
     userStatus?.clientModelConfigs ||
@@ -138,30 +190,36 @@ export function buildQuotaReport(liveState, nowMs = Date.now()) {
     const normQuota = normalizeQuotaFraction(cfg?.quotaInfo, nowMs);
     const isDisabledModel = /-disabled$/i.test(modelId) || (!normQuota && Object.keys(cfg?.quotaInfo || {}).length === 0);
 
-    const ident = /carbon/i.test(`${modelId} ${label}`)
-      ? { pool_key: 'Carbon', pool_label: 'Gemini 4 Carbon' }
-      : /argon/i.test(`${modelId} ${label}`)
-        ? { pool_key: 'Argon', pool_label: 'Gemini 4 Argon' }
-        : THIRD_PARTY_RE.test(`${modelId} ${label}`)
-          ? { pool_key: 'Claude & GPT', pool_label: 'Claude & GPT' }
-          : { pool_key: 'Gemini', pool_label: 'Gemini Models' };
+    const modelText = `${modelId} ${label}`;
+    const ident =
+      /carbon/i.test(modelText) && (poolBuilders.has('Carbon') || !poolBuilders.has('Gemini'))
+        ? { pool_key: 'Carbon', pool_label: 'Gemini 4 Carbon' }
+        : /argon/i.test(modelText) && (poolBuilders.has('Argon') || !poolBuilders.has('Gemini'))
+          ? { pool_key: 'Argon', pool_label: 'Gemini 4 Argon' }
+          : THIRD_PARTY_RE.test(modelText)
+            ? { pool_key: 'Claude & GPT', pool_label: 'Claude & GPT' }
+            : { pool_key: 'Gemini', pool_label: 'Gemini Models' };
 
-    if (!isDisabledModel && poolBuilders.has(ident.pool_key)) {
-      const b = poolBuilders.get(ident.pool_key);
-      if (label && !b.models.includes(label)) b.models.push(label);
+    const matchedPool = poolBuilders.get(ident.pool_key) || null;
+    if (!isDisabledModel && matchedPool) {
+      if (label && !matchedPool.models.includes(label)) matchedPool.models.push(label);
     }
+
+    const effectiveQuota = isDisabledModel ? null : resolveEffectiveModelQuota(normQuota, matchedPool);
+    const exhausted = !isDisabledModel && Boolean(effectiveQuota) && effectiveQuota.remaining_pct <= 0;
 
     modelQuotas.push({
       label,
       model_id: modelId,
       raw_key: rawKey,
       pool_key: ident.pool_key,
-      available: !isDisabledModel && Boolean(normQuota),
+      available: !isDisabledModel && Boolean(effectiveQuota) && effectiveQuota.remaining_pct > 0,
+      exhausted,
       tag_title: String(cfg?.tagTitle || ''),
-      remaining_pct: normQuota?.remaining_pct ?? null,
-      used_pct: normQuota?.used_pct ?? null,
-      reset_time: normQuota?.reset_time || null,
-      reset_in_sec: normQuota?.reset_in_sec || 0,
+      remaining_pct: effectiveQuota?.remaining_pct ?? null,
+      used_pct: effectiveQuota?.used_pct ?? null,
+      reset_time: effectiveQuota?.reset_time || null,
+      reset_in_sec: effectiveQuota?.reset_in_sec || 0,
     });
   }
 

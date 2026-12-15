@@ -713,7 +713,8 @@ function renderSessionTab() {
   const r = state.sessionReport;
   hideTooltip();
 
-  const viewingOldBanner = hostConversationId && state.selectedSessionId && state.selectedSessionId !== hostConversationId
+  const isPinnedHistory = Boolean(state.selectedSessionId && state.selectedSessionId !== hostConversationId);
+  const viewingOldBanner = isPinnedHistory
     ? `
       <div class="banner info">
         <span>${esc(tr.viewingHistoryBanner)} (${esc(state.selectedSessionId.slice(0, 8))})</span>
@@ -2012,22 +2013,25 @@ async function loadSession(forceRender = false) {
   const epoch = state.accountEpoch;
   try {
     const queryId = state.selectedSessionId || '';
-    const data = await apiGet(`/api/session?conversationId=${encodeURIComponent(queryId)}&fallbackLatest=1`);
+    const refreshParam = forceRender ? '&refresh=1' : '';
+    const data = await apiGet(`/api/session?conversationId=${encodeURIComponent(queryId)}&fallbackLatest=1${refreshParam}`);
     if (seq !== state.seq.session || epoch !== state.accountEpoch) return;
-    if (data?.session_id && !state.selectedSessionId) {
-      state.selectedSessionId = data.session_id;
-    }
-    const sig = sessionSignature(data);
-    const changed = sig !== state.lastSessionSig;
-    state.sessionReport = data;
     // Do not wipe a handoff prompt the user is editing on a background poll.
     const editingHandoff = document.activeElement?.id === 'handoffPromptInput';
     if (editingHandoff && !forceRender) {
       state.lastSessionSig = '';
       return;
     }
+    const prevSessionId = state.sessionReport?.session_id || '';
+    const sessionSwitched = Boolean(prevSessionId && data?.session_id && data.session_id !== prevSessionId);
+    if (sessionSwitched) {
+      resetSessionScopedState();
+    }
+    const sig = sessionSignature(data);
+    const changed = sig !== state.lastSessionSig;
+    state.sessionReport = data;
     state.lastSessionSig = sig;
-    if ((state.activeTab === 'session' && changed) || forceRender) renderSessionTab();
+    if ((state.activeTab === 'session' && changed) || forceRender || sessionSwitched) renderSessionTab();
   } catch (err) {
     if (seq !== state.seq.session) return;
     if (!state.sessionReport) {
@@ -2150,7 +2154,7 @@ async function loadAudit(forceRender = false) {
   const seq = ++state.seq.audit;
   const epoch = state.accountEpoch;
   try {
-    const queryId = state.selectedSessionId || '';
+    const queryId = state.selectedSessionId || state.sessionReport?.session_id || '';
     const need30d = !state.optimizeHistoryReport || forceRender;
     const [auditData, hist30] = await Promise.all([
       apiGet(`/api/audit?conversationId=${encodeURIComponent(queryId)}`),

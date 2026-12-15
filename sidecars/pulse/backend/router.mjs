@@ -94,13 +94,13 @@ function buildHubOpts(settings, context = {}) {
 }
 
 /** Latest session id scoped by mode + active workspaces (memoised briefly). */
-async function findLatestSessionId(settings, paths, hubOpts = {}) {
+async function findLatestSessionId(settings, paths, hubOpts = {}, forceRefresh = false) {
   const mode = String(hubOpts.mode || 'sidecar');
   const wsList = Array.isArray(hubOpts.workspaceUris) ? hubOpts.workspaceUris : [];
   const memoKey = `${paths.dataDir}|${mode}|${hubOpts.selectedHubId || ''}|${wsList.slice().sort().join(',')}`;
   const now = Date.now();
   const cached = latestSessionMemoMap.get(memoKey);
-  if (cached && now - cached.ts < LATEST_SESSION_TTL_MS) {
+  if (!forceRefresh && cached && now - cached.ts < LATEST_SESSION_TTL_MS) {
     return cached.id;
   }
 
@@ -147,7 +147,7 @@ async function resolveConversationId(data, settings, paths, mode, hubOpts = {}, 
   const requested = String(data.conversationId || '').trim();
   if (UUID_RE.test(requested)) return requested;
   const fallbackAllowed = mode === 'standalone' || mode === 'ide-webview' || data.fallbackLatest === '1';
-  if (allowFallback && fallbackAllowed) return findLatestSessionId(settings, paths, hubOpts);
+  if (allowFallback && fallbackAllowed) return findLatestSessionId(settings, paths, hubOpts, isTruthy(data.refresh));
   return '';
 }
 

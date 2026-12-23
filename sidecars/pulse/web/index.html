@@ -1074,6 +1074,7 @@ th[aria-sort="descending"] .sort-ind::after {
 }
 
 .field select,
+.field input[type="text"],
 .field input[type="number"],
 .field input[type="url"] {
   padding: 7px 10px;
@@ -1082,6 +1083,97 @@ th[aria-sort="descending"] .sort-ind::after {
   background-color: var(--select-bg);
   color: var(--select-fg);
   font: inherit;
+}
+
+.field input:user-invalid,
+.field textarea:user-invalid {
+  border-color: var(--rose);
+}
+
+.cp-card {
+  margin-top: 10px;
+}
+
+.cp-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.cp-rate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container shell (max-width: 360px) {
+  .cp-rate-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.cp-json-box {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.cp-json-box > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  list-style-position: inside;
+}
+
+.cp-json-ta {
+  width: 100%;
+  min-height: 92px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--fg);
+  font: 500 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.cp-err {
+  font-size: 11.5px;
+  color: var(--rose);
+  margin: 0;
+}
+
+.cp-row-actions {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.cp-row-actions button {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.model-id-sub {
+  display: block;
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--dim);
+  font-weight: 500;
+  margin-top: 2px;
 }
 
 .support-card {
@@ -1553,6 +1645,7 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     noTranscript: 'Phiên này chưa có file transcript.jsonl để phân tích.',
     loading: 'Đang tải dữ liệu...',
     exportCsv: 'Xuất CSV',
+    exportModelsCsv: 'CSV Model',
     exportMd: 'Xuất MD',
     optimumTitle: 'Điểm tối ưu phiên',
     optimumHelpBtn: 'Giải thích công thức Điểm tối ưu',
@@ -1601,6 +1694,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     colModel: 'Model',
     colSteps: 'Bước',
     colInput: 'Input',
+    colNewInput: 'Input mới',
+    colCacheRead: 'Đọc Cache',
     colCache: 'Cache',
     colOutput: 'Output',
     colSpeed: 'tok/s',
@@ -1666,6 +1761,30 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     setChartLine: 'Hiện đường tăng trưởng ngữ cảnh trên biểu đồ',
     saveSettings: 'Lưu cài đặt',
     savedToast: 'Đã lưu cài đặt',
+    customPricingTitle: 'Bảng giá riêng (USD / 1M tokens)',
+    customPricingDesc: 'Ghi đè đơn giá Input mới, Đọc Cache và Output theo mã model (VD: VTS API, proxy hoặc giá hợp đồng). Tự động tính lại toàn bộ Phiên và Lịch sử.',
+    cpModelLabel: 'Mã model',
+    cpModelHint: 'VD: claude-sonnet-4-6, gemini-4-neon, gpt-5.4, default',
+    cpInputLabel: 'Input mới ($/1M)',
+    cpCacheLabel: 'Đọc Cache ($/1M)',
+    cpOutputLabel: 'Output ($/1M)',
+    cpAddBtn: 'Lưu đơn giá',
+    cpEmpty: 'Chưa có đơn giá riêng — đang dùng bảng giá mặc định.',
+    cpEditBtn: 'Sửa',
+    cpDeleteBtn: 'Xóa',
+    cpJsonTitle: 'Nhập / Xuất JSON bảng giá',
+    cpJsonPlaceholder: '{"claude-sonnet-4-6": {"input": 3.0, "cache": 0.3, "output": 15.0}}',
+    cpLoadFileBtn: 'Chọn file JSON',
+    cpImportMergeBtn: 'Gộp JSON',
+    cpImportReplaceBtn: 'Thay toàn bộ',
+    cpExportJsonBtn: 'Xuất JSON',
+    cpResetBtn: 'Khôi phục mặc định',
+    cpSavedToast: 'Đã lưu bảng giá riêng & tính lại chi phí',
+    cpInvalidModel: 'Vui lòng nhập mã model hợp lệ',
+    cpInvalidRate: 'Đơn giá phải là số >= 0 (tối đa 10000)',
+    cpInvalidJson: 'JSON không hợp lệ hoặc không chứa đơn giá model nào',
+    cpBadgeCustom: 'Giá riêng',
+    cpActiveCount: 'mục giá riêng',
     standaloneHintTitle: 'Chạy giao diện Web độc lập ngoài Antigravity',
     standaloneHintDesc: 'Chạy lệnh dưới đây trong terminal để mở bảng phân tích toàn màn hình trên trình duyệt:',
     sortedStatus: 'Đã sắp xếp theo',
@@ -1781,6 +1900,7 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     noTranscript: 'No transcript.jsonl found for this conversation yet.',
     loading: 'Loading telemetry...',
     exportCsv: 'Export CSV',
+    exportModelsCsv: 'Models CSV',
     exportMd: 'Export MD',
     optimumTitle: 'Session Optimum Score',
     optimumHelpBtn: 'Explain Optimum Score formula',
@@ -1829,6 +1949,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     colModel: 'Model',
     colSteps: 'Steps',
     colInput: 'Input',
+    colNewInput: 'New Input',
+    colCacheRead: 'Cache Read',
     colCache: 'Cache',
     colOutput: 'Output',
     colSpeed: 'tok/s',
@@ -1894,6 +2016,30 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     setChartLine: 'Show context growth curve on chart',
     saveSettings: 'Save Settings',
     savedToast: 'Settings saved',
+    customPricingTitle: 'Custom Model Pricing (USD / 1M tokens)',
+    customPricingDesc: 'Override uncached Input, Cache Read, and Output rates per model ID (e.g. VTS API, proxy, or custom contract). Immediately recalculates Session & History costs.',
+    cpModelLabel: 'Model ID',
+    cpModelHint: 'e.g. claude-sonnet-4-6, gemini-4-neon, gpt-5.4, default',
+    cpInputLabel: 'New Input ($/1M)',
+    cpCacheLabel: 'Cache Read ($/1M)',
+    cpOutputLabel: 'Output ($/1M)',
+    cpAddBtn: 'Save Rate',
+    cpEmpty: 'No custom overrides yet — using built-in catalog pricing.',
+    cpEditBtn: 'Edit',
+    cpDeleteBtn: 'Remove',
+    cpJsonTitle: 'Import / Export Pricing JSON',
+    cpJsonPlaceholder: '{"claude-sonnet-4-6": {"input": 3.0, "cache": 0.3, "output": 15.0}}',
+    cpLoadFileBtn: 'Load JSON File',
+    cpImportMergeBtn: 'Merge JSON',
+    cpImportReplaceBtn: 'Replace All',
+    cpExportJsonBtn: 'Export JSON',
+    cpResetBtn: 'Reset Defaults',
+    cpSavedToast: 'Custom pricing saved & costs recalculated',
+    cpInvalidModel: 'Please enter a valid model ID',
+    cpInvalidRate: 'Rates must be numbers >= 0 (max 10000)',
+    cpInvalidJson: 'Invalid JSON or no valid model rate entries found',
+    cpBadgeCustom: 'Custom',
+    cpActiveCount: 'custom rates',
     standaloneHintTitle: 'Run Standalone Web UI outside Antigravity',
     standaloneHintDesc: 'Run this command in a terminal for a full-width browser dashboard:',
     sortedStatus: 'Sorted by',
@@ -2009,6 +2155,7 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     noTranscript: '该会话尚无可供分析的 transcript.jsonl 文件。',
     loading: '正在加载遥测数据...',
     exportCsv: '导出 CSV',
+    exportModelsCsv: '模型 CSV',
     exportMd: '导出 MD',
     optimumTitle: '会话优化评分',
     optimumHelpBtn: '查看优化评分计算方式',
@@ -2057,6 +2204,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     colModel: '模型',
     colSteps: '步骤',
     colInput: '输入',
+    colNewInput: '新输入',
+    colCacheRead: '缓存读取',
     colCache: '缓存',
     colOutput: '输出',
     colSpeed: 'tok/s',
@@ -2122,6 +2271,30 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     setChartLine: '在图表上显示上下文增长曲线',
     saveSettings: '保存设置',
     savedToast: '设置已保存',
+    customPricingTitle: '自定义模型价格（USD / 1M tokens）',
+    customPricingDesc: '按模型 ID 覆盖非缓存输入、缓存读取与输出单价（适用于中转 API、代理或协议价），保存后自动重算当前会话与历史费用。',
+    cpModelLabel: '模型 ID',
+    cpModelHint: '例如：claude-sonnet-4-6、gemini-4-neon、gpt-5.4、default',
+    cpInputLabel: '新输入 ($/1M)',
+    cpCacheLabel: '缓存读取 ($/1M)',
+    cpOutputLabel: '输出 ($/1M)',
+    cpAddBtn: '保存单价',
+    cpEmpty: '尚未设置自定义价格 — 当前使用内置目录价格。',
+    cpEditBtn: '编辑',
+    cpDeleteBtn: '删除',
+    cpJsonTitle: '导入 / 导出价格 JSON',
+    cpJsonPlaceholder: '{"claude-sonnet-4-6": {"input": 3.0, "cache": 0.3, "output": 15.0}}',
+    cpLoadFileBtn: '选择 JSON 文件',
+    cpImportMergeBtn: '合并导入',
+    cpImportReplaceBtn: '全部替换',
+    cpExportJsonBtn: '导出 JSON',
+    cpResetBtn: '恢复默认',
+    cpSavedToast: '已保存自定义价格并重算费用',
+    cpInvalidModel: '请输入有效的模型 ID',
+    cpInvalidRate: '单价必须为 >= 0 的数字（上限 10000）',
+    cpInvalidJson: 'JSON 格式无效或未包含有效的模型价格项',
+    cpBadgeCustom: '自定义',
+    cpActiveCount: '项自定义价格',
     standaloneHintTitle: '在 Antigravity 外运行独立 Web 界面',
     standaloneHintDesc: '在终端运行以下命令即可在浏览器中打开宽屏控制台：',
     sortedStatus: '排序方式',
@@ -2237,6 +2410,7 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     noTranscript: 'このセッションの transcript.jsonl がまだありません。',
     loading: 'データを読み込み中...',
     exportCsv: 'CSV 出力',
+    exportModelsCsv: 'モデル別 CSV',
     exportMd: 'MD 出力',
     optimumTitle: 'セッション最適スコア',
     optimumHelpBtn: '最適スコアの計算式を表示',
@@ -2285,6 +2459,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     colModel: 'モデル',
     colSteps: 'ステップ',
     colInput: '入力',
+    colNewInput: '新規入力',
+    colCacheRead: 'キャッシュ読込',
     colCache: 'キャッシュ',
     colOutput: '出力',
     colSpeed: 'tok/s',
@@ -2350,6 +2526,30 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     setChartLine: 'チャートにコンテキスト増加線を表示',
     saveSettings: '設定を保存',
     savedToast: '設定を保存しました',
+    customPricingTitle: 'カスタム単価設定（USD / 1M tokens）',
+    customPricingDesc: 'モデル ID ごとに新規入力・キャッシュ読込・出力単価を上書きします（代理 API や独自契約向け）。セッションと履歴コストを即座に再計算します。',
+    cpModelLabel: 'モデル ID',
+    cpModelHint: '例: claude-sonnet-4-6, gemini-4-neon, gpt-5.4, default',
+    cpInputLabel: '新規入力 ($/1M)',
+    cpCacheLabel: 'キャッシュ読込 ($/1M)',
+    cpOutputLabel: '出力 ($/1M)',
+    cpAddBtn: '単価を保存',
+    cpEmpty: 'カスタム単価は未設定です — 標準カタログ価格を使用中。',
+    cpEditBtn: '編集',
+    cpDeleteBtn: '削除',
+    cpJsonTitle: '価格 JSON のインポート / エクスポート',
+    cpJsonPlaceholder: '{"claude-sonnet-4-6": {"input": 3.0, "cache": 0.3, "output": 15.0}}',
+    cpLoadFileBtn: 'JSON ファイル読込',
+    cpImportMergeBtn: 'マージ取込',
+    cpImportReplaceBtn: 'すべて置換',
+    cpExportJsonBtn: 'JSON 出力',
+    cpResetBtn: 'デフォルトに戻す',
+    cpSavedToast: 'カスタム単価を保存し、コストを再計算しました',
+    cpInvalidModel: '有効なモデル ID を入力してください',
+    cpInvalidRate: '単価は 0 以上（上限 10000）の数値で入力してください',
+    cpInvalidJson: 'JSON が無効か、有効な単価エントリが含まれていません',
+    cpBadgeCustom: 'カスタム',
+    cpActiveCount: '件のカスタム単価',
     standaloneHintTitle: 'Antigravity 外でスタンドアロン Web UI を起動',
     standaloneHintDesc: 'ターミナルで以下のコマンドを実行するとブラウザでワイド画面が開きます：',
     sortedStatus: '並び替え基準',
@@ -2465,6 +2665,7 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     noTranscript: '이 세션에 대한 transcript.jsonl 파일이 아직 없습니다.',
     loading: '텔레메트리 불러오는 중...',
     exportCsv: 'CSV 내보내기',
+    exportModelsCsv: '모델별 CSV',
     exportMd: 'MD 내보내기',
     optimumTitle: '세션 최적화 점수',
     optimumHelpBtn: '최적화 점수 계산 방식 보기',
@@ -2513,6 +2714,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     colModel: '모델',
     colSteps: '단계',
     colInput: '입력',
+    colNewInput: '신규 입력',
+    colCacheRead: '캐시 읽기',
     colCache: '캐시',
     colOutput: '출력',
     colSpeed: 'tok/s',
@@ -2578,6 +2781,30 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     setChartLine: '차트에 컨텍스트 증가 추세선 표시',
     saveSettings: '설정 저장',
     savedToast: '설정이 저장되었습니다',
+    customPricingTitle: '사용자 지정 모델 단가 (USD / 1M tokens)',
+    customPricingDesc: '모델 ID별로 신규 입력, 캐시 읽기, 출력 단가를 재정의합니다(프록시 API 또는 계약 단가용). 세션과 기록 비용을 즉시 재계산합니다.',
+    cpModelLabel: '모델 ID',
+    cpModelHint: '예: claude-sonnet-4-6, gemini-4-neon, gpt-5.4, default',
+    cpInputLabel: '신규 입력 ($/1M)',
+    cpCacheLabel: '캐시 읽기 ($/1M)',
+    cpOutputLabel: '출력 ($/1M)',
+    cpAddBtn: '단가 저장',
+    cpEmpty: '사용자 지정 단가가 없습니다 — 기본 카탈로그 단가 사용 중.',
+    cpEditBtn: '편집',
+    cpDeleteBtn: '삭제',
+    cpJsonTitle: '단가 JSON 가져오기 / 내보내기',
+    cpJsonPlaceholder: '{"claude-sonnet-4-6": {"input": 3.0, "cache": 0.3, "output": 15.0}}',
+    cpLoadFileBtn: 'JSON 파일 열기',
+    cpImportMergeBtn: '병합 가져오기',
+    cpImportReplaceBtn: '전체 교체',
+    cpExportJsonBtn: 'JSON 내보내기',
+    cpResetBtn: '기본값 복원',
+    cpSavedToast: '사용자 지정 단가가 저장되고 비용이 재계산되었습니다',
+    cpInvalidModel: '유효한 모델 ID를 입력하세요',
+    cpInvalidRate: '단가는 0 이상의 숫자여야 합니다 (최대 10000)',
+    cpInvalidJson: '잘못된 JSON이거나 유효한 모델 단가 항목이 없습니다',
+    cpBadgeCustom: '사용자 지정',
+    cpActiveCount: '개 지정 단가',
     standaloneHintTitle: 'Antigravity 외부에서 독립형 Web UI 실행',
     standaloneHintDesc: '터미널에서 아래 명령어를 실행하면 브라우저에서 전체 화면 대시보드를 열 수 있습니다:',
     sortedStatus: '정렬 기준',
@@ -2693,6 +2920,7 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     noTranscript: 'Aún no existe archivo transcript.jsonl para esta conversación.',
     loading: 'Cargando telemetría...',
     exportCsv: 'Exportar CSV',
+    exportModelsCsv: 'CSV Modelos',
     exportMd: 'Exportar MD',
     optimumTitle: 'Puntaje Óptimo de Sesión',
     optimumHelpBtn: 'Explicar fórmula del Puntaje Óptimo',
@@ -2741,6 +2969,8 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     colModel: 'Modelo',
     colSteps: 'Pasos',
     colInput: 'Entrada',
+    colNewInput: 'Entrada nueva',
+    colCacheRead: 'Lectura caché',
     colCache: 'Caché',
     colOutput: 'Salida',
     colSpeed: 'tok/s',
@@ -2806,6 +3036,30 @@ window.__ANTIGRAVITY_PULSE_DICT__ = {
     setChartLine: 'Mostrar curva de contexto en el gráfico',
     saveSettings: 'Guardar ajustes',
     savedToast: 'Ajustes guardados',
+    customPricingTitle: 'Precios personalizados por modelo (USD / 1M tokens)',
+    customPricingDesc: 'Sobrescribe tarifas de entrada nueva, lectura de caché y salida por ID de modelo (API proxy o tarifa personalizada). Recalcula sesión e historial al instante.',
+    cpModelLabel: 'ID de modelo',
+    cpModelHint: 'ej. claude-sonnet-4-6, gemini-4-neon, gpt-5.4, default',
+    cpInputLabel: 'Entrada nueva ($/1M)',
+    cpCacheLabel: 'Lectura caché ($/1M)',
+    cpOutputLabel: 'Salida ($/1M)',
+    cpAddBtn: 'Guardar tarifa',
+    cpEmpty: 'Sin precios personalizados — usando catálogo integrado.',
+    cpEditBtn: 'Editar',
+    cpDeleteBtn: 'Eliminar',
+    cpJsonTitle: 'Importar / Exportar JSON de precios',
+    cpJsonPlaceholder: '{"claude-sonnet-4-6": {"input": 3.0, "cache": 0.3, "output": 15.0}}',
+    cpLoadFileBtn: 'Cargar archivo JSON',
+    cpImportMergeBtn: 'Combinar JSON',
+    cpImportReplaceBtn: 'Reemplazar todo',
+    cpExportJsonBtn: 'Exportar JSON',
+    cpResetBtn: 'Restablecer',
+    cpSavedToast: 'Precios personalizados guardados y costos recalculados',
+    cpInvalidModel: 'Introduce un ID de modelo válido',
+    cpInvalidRate: 'Las tarifas deben ser números >= 0 (máx. 10000)',
+    cpInvalidJson: 'JSON inválido o sin entradas válidas de precios',
+    cpBadgeCustom: 'Personalizado',
+    cpActiveCount: 'tarifas propias',
     standaloneHintTitle: 'Ejecutar interfaz Web independiente',
     standaloneHintDesc: 'Ejecuta este comando en tu terminal para abrir el panel completo en el navegador:',
     sortedStatus: 'Ordenado por',
@@ -2996,8 +3250,10 @@ const state = {
     monthlyBudgetUsd: 0,
     budgetWarnPct: 80,
     proactiveAlerts: true,
+    customPricing: {},
   },
   health: null,
+  pricingCatalog: null,
   sessionReport: null,
   quotaReport: null,
   historyReport: null,
@@ -3347,6 +3603,7 @@ function selectTab(tabKey, focusTab = false) {
     if (!state.auditReport) void loadAudit(true);
     else if (!state.optimizeHistoryReport && state.historyRange !== '30d') void loadAudit(false);
   }
+  if (tabKey === 'settings' && !state.pricingCatalog) void loadPricingCatalog();
   renderActiveTab();
 }
 
@@ -3721,16 +3978,29 @@ function renderSessionTab() {
           </div>
         `).join('');
   } else {
-    const modelRows = (r.models || []).map((m) => `
+    const modelRows = (r.models || []).map((m) => {
+      const uncachedIn = m.uncached_input_tokens !== undefined
+        ? Number(m.uncached_input_tokens || 0)
+        : Math.max(0, Number(m.input_tokens || 0) - Number(m.cached_tokens || 0));
+      const showSubId = m.model && m.label && m.model !== m.label;
+      const customTag = m.cost_source === 'custom'
+        ? ` <span class="pill model" style="font-size:10px;padding:1px 5px">${esc(tr.cpBadgeCustom)}</span>`
+        : '';
+      return `
       <tr>
-        <td data-value="${esc(m.label || m.model)}"><strong>${esc(m.label || m.model)}</strong></td>
+        <td data-value="${esc(m.label || m.model)}">
+          <strong>${esc(m.label || m.model)}</strong>${customTag}
+          ${showSubId ? `<span class="model-id-sub">${esc(m.model)}</span>` : ''}
+        </td>
         <td class="num" data-value="${m.steps}">${m.steps}</td>
-        <td class="num" data-value="${m.input_tokens}">${fmtTok(m.input_tokens)}</td>
+        <td class="num" data-value="${uncachedIn}">${fmtTok(uncachedIn)}</td>
+        <td class="num" data-value="${m.cached_tokens || 0}">${fmtTok(m.cached_tokens || 0)}</td>
         <td class="num" data-value="${m.output_tokens}">${fmtTok(m.output_tokens)}</td>
         <td class="num" data-value="${m.avg_tok_per_sec ?? -1}">${m.avg_tok_per_sec ?? '—'}</td>
         <td class="num" data-value="${m.cost}"><strong>${fmtMoneyPrimary(m.cost, rate)}</strong></td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     const toolChips = (r.tools || []).map((tl) => `<span class="pill">${esc(tl.name)} <strong class="num">×${tl.count}</strong></span>`).join('');
     subtabHtml = `
@@ -3741,7 +4011,8 @@ function renderSessionTab() {
             <tr>
               <th scope="col" data-type="string"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colModel)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colSteps)}<span class="sort-ind" aria-hidden="true"></span></button></th>
-              <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colInput)}<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colNewInput)}<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colCacheRead)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colOutput)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colSpeed)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number" aria-sort="descending"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colCost)}<span class="sort-ind" aria-hidden="true"></span></button></th>
@@ -3781,6 +4052,7 @@ function renderSessionTab() {
         </div>
         <div class="export-row">
           <button type="button" id="btnExportCsv">${esc(tr.exportCsv)}</button>
+          <button type="button" id="btnExportModelsCsv">${esc(tr.exportModelsCsv)}</button>
           <button type="button" id="btnExportMd">${esc(tr.exportMd)}</button>
         </div>
       </div>
@@ -3944,9 +4216,11 @@ function bindSessionEvents(panel, report = null) {
 
   async function downloadExport(format) {
     try {
-      const res = await doFetch(`/api/export?conversationId=${encodeURIComponent(report.session_id)}&format=${format}`);
+      const res = await doFetch(`/api/export?conversationId=${encodeURIComponent(report.session_id)}&format=${encodeURIComponent(format)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const filename = `pulse-${report.session_id.slice(0, 8)}.${format}`;
+      const filename = format === 'models-csv'
+        ? `pulse-${report.session_id.slice(0, 8)}-models.csv`
+        : `pulse-${report.session_id.slice(0, 8)}.${format}`;
       if (window.sidecar?.saveExport) {
         const text = await res.text();
         await window.sidecar.saveExport(filename, text);
@@ -3967,6 +4241,7 @@ function bindSessionEvents(panel, report = null) {
   }
 
   panel.querySelector('#btnExportCsv')?.addEventListener('click', () => void downloadExport('csv'));
+  panel.querySelector('#btnExportModelsCsv')?.addEventListener('click', () => void downloadExport('models-csv'));
   panel.querySelector('#btnExportMd')?.addEventListener('click', () => void downloadExport('md'));
 
   panel.querySelectorAll('[data-subtab]').forEach((btn) => {
@@ -4469,15 +4744,100 @@ function renderHistoryTab() {
 }
 
 /* Render Tab 4: Settings */
+async function loadPricingCatalog() {
+  try {
+    const data = await apiGet('/api/pricing');
+    if (data && !data.error) {
+      state.pricingCatalog = data;
+      if (data.custom_pricing && typeof data.custom_pricing === 'object') {
+        state.settings = { ...state.settings, customPricing: data.custom_pricing };
+      }
+      if (state.activeTab === 'settings') renderSettingsTab();
+    }
+  } catch {
+    // ignore transient fetch error
+  }
+}
+
+async function applyCustomPricingUpdate(payload) {
+  const res = await apiPost('/api/pricing', payload);
+  if (res?.error) throw new Error(String(res.error));
+  state.pricingCatalog = res;
+  state.settings = { ...state.settings, customPricing: res.custom_pricing || {} };
+  state.lastSessionSig = '';
+  state.historyReport = null;
+  state.optimizeHistoryReport = null;
+  await Promise.all([loadSession(true), loadQuota(false)]);
+  renderActiveTab();
+  showToast(t().cpSavedToast);
+}
+
 function renderSettingsTab() {
   const panel = els.panels.settings;
   const tr = t();
   const s = state.settings;
+  const customMap = (s.customPricing && typeof s.customPricing === 'object') ? s.customPricing : {};
+  const customEntries = Object.entries(customMap).sort((a, b) => a[0].localeCompare(b[0]));
+
+  const catalogModels = Array.isArray(state.pricingCatalog?.models) ? state.pricingCatalog.models : [];
+  const suggestionMap = new Map();
+  for (const m of state.sessionReport?.models || []) {
+    if (m?.model) {
+      suggestionMap.set(String(m.model).toLowerCase(), {
+        input: m.input_rate ?? '',
+        cache: m.cache_rate ?? '',
+        output: m.output_rate ?? '',
+      });
+    }
+  }
+  for (const m of catalogModels) {
+    if (m?.model && !suggestionMap.has(m.model)) {
+      suggestionMap.set(m.model, { input: m.input, cache: m.cache, output: m.output });
+    }
+  }
+  const suggestionOptions = Array.from(suggestionMap.keys())
+    .sort()
+    .map((k) => `<option value="${esc(k)}"></option>`)
+    .join('');
+
+  const customRowsHtml = customEntries.length > 0
+    ? `
+      <div class="table-scroll" role="region" aria-label="${esc(tr.customPricingTitle)}" tabindex="0" style="margin-top:10px">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">${esc(tr.cpModelLabel)}</th>
+              <th scope="col" class="num">${esc(tr.colNewInput)}</th>
+              <th scope="col" class="num">${esc(tr.colCacheRead)}</th>
+              <th scope="col" class="num">${esc(tr.colOutput)}</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${customEntries.map(([modelKey, r]) => `
+              <tr>
+                <td><code style="font-size:11px">${esc(modelKey)}</code></td>
+                <td class="num">${Number(r.input ?? 0)}</td>
+                <td class="num">${Number(r.cache ?? 0)}</td>
+                <td class="num">${Number(r.output ?? 0)}</td>
+                <td>
+                  <span class="cp-row-actions">
+                    <button type="button" data-cp-edit="${esc(modelKey)}">${esc(tr.cpEditBtn)}</button>
+                    <button type="button" data-cp-del="${esc(modelKey)}">${esc(tr.cpDeleteBtn)}</button>
+                  </span>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `
+    : `<div class="dim" style="font-size:11.5px;margin-top:8px">${esc(tr.cpEmpty)}</div>`;
 
   panel.innerHTML = `
     <div class="card">
-      <h3 class="section-title" style="margin-bottom:10px">${esc(tr.settingsTitle)}</h3>
-      <form id="settingsForm" class="form-grid">
+      <h3 id="settingsHeading" class="section-title" style="margin-bottom:10px">${esc(tr.settingsTitle)}</h3>
+      <form id="settingsForm" class="form-grid" aria-labelledby="settingsHeading">
         <div class="field">
           <label for="setLang">${esc(tr.setLang)}</label>
           <select id="setLang" name="language">
@@ -4548,6 +4908,53 @@ function renderSettingsTab() {
           <button type="submit" class="btn-primary">${esc(tr.saveSettings)}</button>
         </div>
       </form>
+    </div>
+
+    <div class="card cp-card">
+      <div class="cp-hdr">
+        <h3 id="customPricingTitle" class="section-title" style="margin:0">${esc(tr.customPricingTitle)}</h3>
+        ${customEntries.length > 0 ? `<span class="pill model num">${customEntries.length} ${esc(tr.cpActiveCount)}</span>` : ''}
+      </div>
+      <p class="dim" style="margin:0 0 10px;font-size:11.5px;line-height:1.45">${esc(tr.customPricingDesc)}</p>
+      <form id="customPricingForm" class="form-grid" aria-labelledby="customPricingTitle" novalidate>
+        <div class="field">
+          <label for="cpModel">${esc(tr.cpModelLabel)}</label>
+          <input id="cpModel" name="model" type="text" list="cpModelList" aria-describedby="cpModelHint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="120" required />
+          <datalist id="cpModelList">${suggestionOptions}</datalist>
+          <span id="cpModelHint" class="field-hint">${esc(tr.cpModelHint)}</span>
+        </div>
+        <div class="cp-rate-grid">
+          <div class="field">
+            <label for="cpInput">${esc(tr.cpInputLabel)}</label>
+            <input id="cpInput" name="input" type="number" min="0" max="10000" step="any" inputmode="decimal" required />
+          </div>
+          <div class="field">
+            <label for="cpCache">${esc(tr.cpCacheLabel)}</label>
+            <input id="cpCache" name="cache" type="number" min="0" max="10000" step="any" inputmode="decimal" required />
+          </div>
+          <div class="field">
+            <label for="cpOutput">${esc(tr.cpOutputLabel)}</label>
+            <input id="cpOutput" name="output" type="number" min="0" max="10000" step="any" inputmode="decimal" required />
+          </div>
+        </div>
+        <p id="cpError" class="cp-err" role="alert" aria-live="polite" hidden></p>
+        <div class="cp-actions">
+          <button type="submit" class="btn-primary">${esc(tr.cpAddBtn)}</button>
+          ${customEntries.length > 0 ? `<button type="button" id="btnCpReset">${esc(tr.cpResetBtn)}</button>` : ''}
+        </div>
+      </form>
+      ${customRowsHtml}
+      <details class="cp-json-box">
+        <summary>${esc(tr.cpJsonTitle)}</summary>
+        <textarea id="cpJsonInput" class="cp-json-ta" spellcheck="false" placeholder="${esc(tr.cpJsonPlaceholder)}">${esc(customEntries.length > 0 ? JSON.stringify(customMap, null, 2) : '')}</textarea>
+        <input id="cpJsonFile" type="file" accept=".json,application/json" class="sr-only" />
+        <div class="cp-actions">
+          <button type="button" id="btnCpLoadFile">${esc(tr.cpLoadFileBtn)}</button>
+          <button type="button" id="btnCpImportMerge" class="btn-primary">${esc(tr.cpImportMergeBtn)}</button>
+          <button type="button" id="btnCpImportReplace">${esc(tr.cpImportReplaceBtn)}</button>
+          <button type="button" id="btnCpExportJson">${esc(tr.cpExportJsonBtn)}</button>
+        </div>
+      </details>
     </div>
 
     <div class="card support-card">
@@ -4624,6 +5031,180 @@ function renderSettingsTab() {
       showToast(t().savedToast);
     } catch (err) {
       showToast(err?.message || 'Error');
+    }
+  });
+
+  const cpForm = panel.querySelector('#customPricingForm');
+  const cpModelEl = panel.querySelector('#cpModel');
+  const cpInputEl = panel.querySelector('#cpInput');
+  const cpCacheEl = panel.querySelector('#cpCache');
+  const cpOutputEl = panel.querySelector('#cpOutput');
+  const cpErrorEl = panel.querySelector('#cpError');
+  const setCpError = (msg, focusEl = null) => {
+    if (!cpErrorEl) return;
+    cpErrorEl.textContent = msg || '';
+    cpErrorEl.hidden = !msg;
+    if (focusEl && typeof focusEl.focus === 'function') focusEl.focus();
+  };
+
+  const prefillRatesForModel = (rawKey) => {
+    const key = String(rawKey || '').trim().toLowerCase();
+    if (!key) return;
+    const hit = customMap[key] || suggestionMap.get(key);
+    if (!hit) return;
+    if (cpInputEl && cpInputEl.value === '' && hit.input !== '' && hit.input !== undefined) cpInputEl.value = String(hit.input);
+    if (cpCacheEl && cpCacheEl.value === '' && hit.cache !== '' && hit.cache !== undefined) cpCacheEl.value = String(hit.cache);
+    if (cpOutputEl && cpOutputEl.value === '' && hit.output !== '' && hit.output !== undefined) cpOutputEl.value = String(hit.output);
+  };
+
+  cpModelEl?.addEventListener('change', () => prefillRatesForModel(cpModelEl.value));
+  [cpModelEl, cpInputEl, cpCacheEl, cpOutputEl].forEach((inp) => {
+    inp?.addEventListener('input', () => {
+      inp.removeAttribute('aria-invalid');
+      setCpError('');
+    });
+  });
+
+  cpForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const modelKey = String(cpModelEl?.value || '').trim().toLowerCase();
+    if (!modelKey || modelKey === '__proto__' || modelKey === 'constructor' || modelKey === 'prototype') {
+      cpModelEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidModel, cpModelEl);
+      return;
+    }
+    const inVal = Number(cpInputEl?.value);
+    const cacheVal = Number(cpCacheEl?.value);
+    const outVal = Number(cpOutputEl?.value);
+    const invalidRate = (v, raw) => raw === '' || !Number.isFinite(v) || v < 0 || v > 10000;
+    if (invalidRate(inVal, cpInputEl?.value)) {
+      cpInputEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidRate, cpInputEl);
+      return;
+    }
+    if (invalidRate(cacheVal, cpCacheEl?.value)) {
+      cpCacheEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidRate, cpCacheEl);
+      return;
+    }
+    if (invalidRate(outVal, cpOutputEl?.value)) {
+      cpOutputEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidRate, cpOutputEl);
+      return;
+    }
+    try {
+      await applyCustomPricingUpdate({
+        mode: 'merge',
+        customPricing: { [modelKey]: { input: inVal, cache: cacheVal, output: outVal } },
+      });
+    } catch (err) {
+      setCpError(err?.message || 'Error');
+    }
+  });
+
+  panel.querySelectorAll('[data-cp-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.cpEdit;
+      const r = customMap[key];
+      if (!key || !r) return;
+      if (cpModelEl) cpModelEl.value = key;
+      if (cpInputEl) cpInputEl.value = String(r.input ?? 0);
+      if (cpCacheEl) cpCacheEl.value = String(r.cache ?? 0);
+      if (cpOutputEl) cpOutputEl.value = String(r.output ?? 0);
+      setCpError('');
+      cpInputEl?.focus();
+    });
+  });
+
+  panel.querySelectorAll('[data-cp-del]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.cpDel;
+      if (!key) return;
+      btn.disabled = true;
+      try {
+        await applyCustomPricingUpdate({ mode: 'delete', model: key });
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err?.message || 'Error');
+      }
+    });
+  });
+
+  panel.querySelector('#btnCpReset')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      await applyCustomPricingUpdate({ mode: 'reset' });
+    } catch (err) {
+      e.currentTarget.disabled = false;
+      showToast(err?.message || 'Error');
+    }
+  });
+
+  const cpJsonTa = panel.querySelector('#cpJsonInput');
+  const cpJsonFile = panel.querySelector('#cpJsonFile');
+  panel.querySelector('#btnCpLoadFile')?.addEventListener('click', () => cpJsonFile?.click());
+  cpJsonFile?.addEventListener('change', () => {
+    const file = cpJsonFile.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (cpJsonTa) cpJsonTa.value = String(reader.result || '');
+    };
+    reader.readAsText(file);
+  });
+
+  const runJsonImport = async (mode) => {
+    const rawText = String(cpJsonTa?.value || '').trim();
+    if (!rawText) {
+      setCpError(tr.cpInvalidJson, cpJsonTa);
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      setCpError(tr.cpInvalidJson, cpJsonTa);
+      return;
+    }
+    const targetObj = parsed && typeof parsed === 'object' && parsed.pricing && typeof parsed.pricing === 'object'
+      ? parsed.pricing
+      : parsed;
+    if (!targetObj || typeof targetObj !== 'object' || Array.isArray(targetObj) || Object.keys(targetObj).length === 0) {
+      setCpError(tr.cpInvalidJson, cpJsonTa);
+      return;
+    }
+    try {
+      setCpError('');
+      await applyCustomPricingUpdate({ mode, customPricing: targetObj });
+    } catch (err) {
+      setCpError(err?.message || tr.cpInvalidJson);
+    }
+  };
+
+  panel.querySelector('#btnCpImportMerge')?.addEventListener('click', () => void runJsonImport('merge'));
+  panel.querySelector('#btnCpImportReplace')?.addEventListener('click', () => void runJsonImport('replace'));
+  panel.querySelector('#btnCpExportJson')?.addEventListener('click', async () => {
+    const exportObj = customEntries.length > 0
+      ? customMap
+      : Object.fromEntries(catalogModels.slice(0, 20).map((m) => [m.model, { input: m.input, cache: m.cache, output: m.output }]));
+    const jsonText = JSON.stringify({ pricing: exportObj }, null, 2);
+    const filename = 'antigravity-pulse-pricing.json';
+    try {
+      if (window.sidecar?.saveExport) {
+        await window.sidecar.saveExport(filename, jsonText);
+        return;
+      }
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      await copyText(jsonText, tr.cpExportJsonBtn);
     }
   });
 }

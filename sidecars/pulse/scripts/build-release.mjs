@@ -11,7 +11,7 @@ const pulseRoot = resolve(__dirname, '..');
 const pluginRoot = resolve(pulseRoot, '..', '..');
 const distDir = join(pluginRoot, 'dist');
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.tmp']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.tmp', 'docs', 'tasks']);
 
 function walkReleaseFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {

@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Pulse** are documented in this file.
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- **Custom Model Pricing Editor & JSON Import/Export (`Settings` / `/api/pricing`)**: Configure custom USD/1M rates separately for **Uncached Input**, **Cache Read**, and **Output** per model ID (or `default` fallback) right inside the **Settings** tab, with model ID autocomplete, single-model add/edit/delete, JSON merge/replace/file upload/export, and 1-click reset to built-in defaults. Saving custom rates automatically recalculates live session costs and invalidates `history-index.json`.
+- **Per-Model Session Reconciliation Export (`CSV Model` / `format=models-csv`)**: Added a dedicated per-model CSV export grouped by exact `ModelId` (preserving mid-session model switches) alongside separated `UncachedInputTokens`, `CachedTokens`, `OutputTokens`, applied per-1M rates (`InputRatePer1M`, `CacheRatePer1M`, `OutputRatePer1M`), `PriceSource` (`custom`/`exact`/`family_fallback`/`default_fallback`), and separated `InputCostUSD` / `CacheCostUSD` / `OutputCostUSD` columns for easy reconciliation against third-party or proxy API invoices.
+- **Separated Input vs Cache Read Columns in Session Models View & Markdown Export**: Updated the **Model & Tool** subtab, step-level CSV, and Markdown export to display exact `ModelId`, `New Input` (`UncachedInputTokens`), `Cache Read` (`CachedTokens`), and a `Custom` pricing badge when overridden.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

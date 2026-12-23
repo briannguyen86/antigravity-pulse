@@ -618,9 +618,10 @@ export function buildSessionReport(conversationId, options = {}) {
           st.uncached_input_tokens,
           st.cached_tokens,
           st.output_tokens,
-          st.created_at_ms
+          st.created_at_ms,
+          settings?.customPricing
         )
-      : { inputCost: 0, cacheCost: 0, outputCost: 0, totalCost: 0, cacheSaved: 0, costSource: 'none' };
+      : { inputCost: 0, cacheCost: 0, outputCost: 0, totalCost: 0, cacheSaved: 0, costSource: 'none', rates: { input: 0, cache: 0, output: 0 } };
 
     cumCost += cb.totalCost;
 
@@ -660,9 +661,18 @@ export function buildSessionReport(conversationId, options = {}) {
           family: modelMeta.family,
           steps: 0,
           input_tokens: 0,
+          uncached_input_tokens: 0,
           cached_tokens: 0,
           output_tokens: 0,
           cost: 0,
+          input_cost: 0,
+          cache_cost: 0,
+          output_cost: 0,
+          cache_saved: 0,
+          cost_source: cb.costSource || 'none',
+          input_rate: cb.rates?.input ?? null,
+          cache_rate: cb.rates?.cache ?? null,
+          output_rate: cb.rates?.output ?? null,
           unmetered_steps: 0,
           speed_sum: 0,
           speed_count: 0,
@@ -674,9 +684,20 @@ export function buildSessionReport(conversationId, options = {}) {
       m.steps += 1;
       if (st.has_usage) {
         m.input_tokens += st.input_tokens;
+        m.uncached_input_tokens += st.uncached_input_tokens;
         m.cached_tokens += st.cached_tokens;
         m.output_tokens += st.output_tokens;
         m.cost += cb.totalCost;
+        m.input_cost += cb.inputCost;
+        m.cache_cost += cb.cacheCost;
+        m.output_cost += cb.outputCost;
+        m.cache_saved += cb.cacheSaved;
+        if (cb.costSource && cb.costSource !== 'none') {
+          m.cost_source = cb.costSource;
+          m.input_rate = cb.rates?.input ?? m.input_rate;
+          m.cache_rate = cb.rates?.cache ?? m.cache_rate;
+          m.output_rate = cb.rates?.output ?? m.output_rate;
+        }
         if (tokPerSec !== null && !st.is_compaction && st.output_tokens >= MIN_MEAN_OUTPUT_TOKENS) {
           m.speed_sum += tokPerSec;
           m.speed_count += 1;
@@ -731,6 +752,9 @@ export function buildSessionReport(conversationId, options = {}) {
       output_cost: cb.outputCost,
       cache_saved: cb.cacheSaved,
       cost_source: cb.costSource,
+      input_rate: cb.rates?.input ?? null,
+      cache_rate: cb.rates?.cache ?? null,
+      output_rate: cb.rates?.output ?? null,
       cum_cost: cumCost,
       tool_details: st.tool_details,
       preview: st.preview,
@@ -752,9 +776,18 @@ export function buildSessionReport(conversationId, options = {}) {
       family: m.family,
       steps: m.steps,
       input_tokens: m.input_tokens,
+      uncached_input_tokens: m.uncached_input_tokens,
       cached_tokens: m.cached_tokens,
       output_tokens: m.output_tokens,
       cost: m.cost,
+      input_cost: m.input_cost,
+      cache_cost: m.cache_cost,
+      output_cost: m.output_cost,
+      cache_saved: m.cache_saved,
+      cost_source: m.cost_source,
+      input_rate: m.input_rate,
+      cache_rate: m.cache_rate,
+      output_rate: m.output_rate,
       unmetered_steps: m.unmetered_steps,
       avg_tok_per_sec: m.speed_count > 0 ? Number((m.speed_sum / m.speed_count).toFixed(1)) : null,
       avg_ttft_sec: m.ttft_count > 0 ? Number((m.ttft_sum / m.ttft_count).toFixed(2)) : null,

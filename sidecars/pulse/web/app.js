@@ -101,8 +101,10 @@ const state = {
     monthlyBudgetUsd: 0,
     budgetWarnPct: 80,
     proactiveAlerts: true,
+    customPricing: {},
   },
   health: null,
+  pricingCatalog: null,
   sessionReport: null,
   quotaReport: null,
   historyReport: null,
@@ -452,6 +454,7 @@ function selectTab(tabKey, focusTab = false) {
     if (!state.auditReport) void loadAudit(true);
     else if (!state.optimizeHistoryReport && state.historyRange !== '30d') void loadAudit(false);
   }
+  if (tabKey === 'settings' && !state.pricingCatalog) void loadPricingCatalog();
   renderActiveTab();
 }
 
@@ -826,16 +829,29 @@ function renderSessionTab() {
           </div>
         `).join('');
   } else {
-    const modelRows = (r.models || []).map((m) => `
+    const modelRows = (r.models || []).map((m) => {
+      const uncachedIn = m.uncached_input_tokens !== undefined
+        ? Number(m.uncached_input_tokens || 0)
+        : Math.max(0, Number(m.input_tokens || 0) - Number(m.cached_tokens || 0));
+      const showSubId = m.model && m.label && m.model !== m.label;
+      const customTag = m.cost_source === 'custom'
+        ? ` <span class="pill model" style="font-size:10px;padding:1px 5px">${esc(tr.cpBadgeCustom)}</span>`
+        : '';
+      return `
       <tr>
-        <td data-value="${esc(m.label || m.model)}"><strong>${esc(m.label || m.model)}</strong></td>
+        <td data-value="${esc(m.label || m.model)}">
+          <strong>${esc(m.label || m.model)}</strong>${customTag}
+          ${showSubId ? `<span class="model-id-sub">${esc(m.model)}</span>` : ''}
+        </td>
         <td class="num" data-value="${m.steps}">${m.steps}</td>
-        <td class="num" data-value="${m.input_tokens}">${fmtTok(m.input_tokens)}</td>
+        <td class="num" data-value="${uncachedIn}">${fmtTok(uncachedIn)}</td>
+        <td class="num" data-value="${m.cached_tokens || 0}">${fmtTok(m.cached_tokens || 0)}</td>
         <td class="num" data-value="${m.output_tokens}">${fmtTok(m.output_tokens)}</td>
         <td class="num" data-value="${m.avg_tok_per_sec ?? -1}">${m.avg_tok_per_sec ?? '—'}</td>
         <td class="num" data-value="${m.cost}"><strong>${fmtMoneyPrimary(m.cost, rate)}</strong></td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     const toolChips = (r.tools || []).map((tl) => `<span class="pill">${esc(tl.name)} <strong class="num">×${tl.count}</strong></span>`).join('');
     subtabHtml = `
@@ -846,7 +862,8 @@ function renderSessionTab() {
             <tr>
               <th scope="col" data-type="string"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colModel)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colSteps)}<span class="sort-ind" aria-hidden="true"></span></button></th>
-              <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colInput)}<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colNewInput)}<span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colCacheRead)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colOutput)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colSpeed)}<span class="sort-ind" aria-hidden="true"></span></button></th>
               <th scope="col" class="num" data-type="number" aria-sort="descending"><button type="button" class="sort-btn" aria-description="${esc(tr.sortableDesc)}">${esc(tr.colCost)}<span class="sort-ind" aria-hidden="true"></span></button></th>
@@ -886,6 +903,7 @@ function renderSessionTab() {
         </div>
         <div class="export-row">
           <button type="button" id="btnExportCsv">${esc(tr.exportCsv)}</button>
+          <button type="button" id="btnExportModelsCsv">${esc(tr.exportModelsCsv)}</button>
           <button type="button" id="btnExportMd">${esc(tr.exportMd)}</button>
         </div>
       </div>
@@ -1049,9 +1067,11 @@ function bindSessionEvents(panel, report = null) {
 
   async function downloadExport(format) {
     try {
-      const res = await doFetch(`/api/export?conversationId=${encodeURIComponent(report.session_id)}&format=${format}`);
+      const res = await doFetch(`/api/export?conversationId=${encodeURIComponent(report.session_id)}&format=${encodeURIComponent(format)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const filename = `pulse-${report.session_id.slice(0, 8)}.${format}`;
+      const filename = format === 'models-csv'
+        ? `pulse-${report.session_id.slice(0, 8)}-models.csv`
+        : `pulse-${report.session_id.slice(0, 8)}.${format}`;
       if (window.sidecar?.saveExport) {
         const text = await res.text();
         await window.sidecar.saveExport(filename, text);
@@ -1072,6 +1092,7 @@ function bindSessionEvents(panel, report = null) {
   }
 
   panel.querySelector('#btnExportCsv')?.addEventListener('click', () => void downloadExport('csv'));
+  panel.querySelector('#btnExportModelsCsv')?.addEventListener('click', () => void downloadExport('models-csv'));
   panel.querySelector('#btnExportMd')?.addEventListener('click', () => void downloadExport('md'));
 
   panel.querySelectorAll('[data-subtab]').forEach((btn) => {
@@ -1574,15 +1595,100 @@ function renderHistoryTab() {
 }
 
 /* Render Tab 4: Settings */
+async function loadPricingCatalog() {
+  try {
+    const data = await apiGet('/api/pricing');
+    if (data && !data.error) {
+      state.pricingCatalog = data;
+      if (data.custom_pricing && typeof data.custom_pricing === 'object') {
+        state.settings = { ...state.settings, customPricing: data.custom_pricing };
+      }
+      if (state.activeTab === 'settings') renderSettingsTab();
+    }
+  } catch {
+    // ignore transient fetch error
+  }
+}
+
+async function applyCustomPricingUpdate(payload) {
+  const res = await apiPost('/api/pricing', payload);
+  if (res?.error) throw new Error(String(res.error));
+  state.pricingCatalog = res;
+  state.settings = { ...state.settings, customPricing: res.custom_pricing || {} };
+  state.lastSessionSig = '';
+  state.historyReport = null;
+  state.optimizeHistoryReport = null;
+  await Promise.all([loadSession(true), loadQuota(false)]);
+  renderActiveTab();
+  showToast(t().cpSavedToast);
+}
+
 function renderSettingsTab() {
   const panel = els.panels.settings;
   const tr = t();
   const s = state.settings;
+  const customMap = (s.customPricing && typeof s.customPricing === 'object') ? s.customPricing : {};
+  const customEntries = Object.entries(customMap).sort((a, b) => a[0].localeCompare(b[0]));
+
+  const catalogModels = Array.isArray(state.pricingCatalog?.models) ? state.pricingCatalog.models : [];
+  const suggestionMap = new Map();
+  for (const m of state.sessionReport?.models || []) {
+    if (m?.model) {
+      suggestionMap.set(String(m.model).toLowerCase(), {
+        input: m.input_rate ?? '',
+        cache: m.cache_rate ?? '',
+        output: m.output_rate ?? '',
+      });
+    }
+  }
+  for (const m of catalogModels) {
+    if (m?.model && !suggestionMap.has(m.model)) {
+      suggestionMap.set(m.model, { input: m.input, cache: m.cache, output: m.output });
+    }
+  }
+  const suggestionOptions = Array.from(suggestionMap.keys())
+    .sort()
+    .map((k) => `<option value="${esc(k)}"></option>`)
+    .join('');
+
+  const customRowsHtml = customEntries.length > 0
+    ? `
+      <div class="table-scroll" role="region" aria-label="${esc(tr.customPricingTitle)}" tabindex="0" style="margin-top:10px">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">${esc(tr.cpModelLabel)}</th>
+              <th scope="col" class="num">${esc(tr.colNewInput)}</th>
+              <th scope="col" class="num">${esc(tr.colCacheRead)}</th>
+              <th scope="col" class="num">${esc(tr.colOutput)}</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${customEntries.map(([modelKey, r]) => `
+              <tr>
+                <td><code style="font-size:11px">${esc(modelKey)}</code></td>
+                <td class="num">$${Number(r.input ?? 0)}</td>
+                <td class="num">$${Number(r.cache ?? 0)}</td>
+                <td class="num">$${Number(r.output ?? 0)}</td>
+                <td>
+                  <span class="cp-row-actions">
+                    <button type="button" data-cp-edit="${esc(modelKey)}">${esc(tr.cpEditBtn)}</button>
+                    <button type="button" data-cp-del="${esc(modelKey)}">${esc(tr.cpDeleteBtn)}</button>
+                  </span>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `
+    : `<div class="dim" style="font-size:11.5px;margin-top:8px">${esc(tr.cpEmpty)}</div>`;
 
   panel.innerHTML = `
     <div class="card">
-      <h3 class="section-title" style="margin-bottom:10px">${esc(tr.settingsTitle)}</h3>
-      <form id="settingsForm" class="form-grid">
+      <h3 id="settingsHeading" class="section-title" style="margin-bottom:10px">${esc(tr.settingsTitle)}</h3>
+      <form id="settingsForm" class="form-grid" aria-labelledby="settingsHeading">
         <div class="field">
           <label for="setLang">${esc(tr.setLang)}</label>
           <select id="setLang" name="language">
@@ -1653,6 +1759,53 @@ function renderSettingsTab() {
           <button type="submit" class="btn-primary">${esc(tr.saveSettings)}</button>
         </div>
       </form>
+    </div>
+
+    <div class="card cp-card">
+      <div class="cp-hdr">
+        <h3 id="customPricingTitle" class="section-title" style="margin:0">${esc(tr.customPricingTitle)}</h3>
+        ${customEntries.length > 0 ? `<span class="pill model num">${customEntries.length} ${esc(tr.cpActiveCount)}</span>` : ''}
+      </div>
+      <p class="dim" style="margin:0 0 10px;font-size:11.5px;line-height:1.45">${esc(tr.customPricingDesc)}</p>
+      <form id="customPricingForm" class="form-grid" aria-labelledby="customPricingTitle" novalidate>
+        <div class="field">
+          <label for="cpModel">${esc(tr.cpModelLabel)}</label>
+          <input id="cpModel" name="model" type="text" list="cpModelList" aria-describedby="cpModelHint" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="120" required />
+          <datalist id="cpModelList">${suggestionOptions}</datalist>
+          <span id="cpModelHint" class="field-hint">${esc(tr.cpModelHint)}</span>
+        </div>
+        <div class="cp-rate-grid">
+          <div class="field">
+            <label for="cpInput">${esc(tr.cpInputLabel)}</label>
+            <input id="cpInput" name="input" type="number" min="0" max="10000" step="any" inputmode="decimal" required />
+          </div>
+          <div class="field">
+            <label for="cpCache">${esc(tr.cpCacheLabel)}</label>
+            <input id="cpCache" name="cache" type="number" min="0" max="10000" step="any" inputmode="decimal" required />
+          </div>
+          <div class="field">
+            <label for="cpOutput">${esc(tr.cpOutputLabel)}</label>
+            <input id="cpOutput" name="output" type="number" min="0" max="10000" step="any" inputmode="decimal" required />
+          </div>
+        </div>
+        <p id="cpError" class="cp-err" role="alert" aria-live="polite" hidden></p>
+        <div class="cp-actions">
+          <button type="submit" class="btn-primary">${esc(tr.cpAddBtn)}</button>
+          ${customEntries.length > 0 ? `<button type="button" id="btnCpReset">${esc(tr.cpResetBtn)}</button>` : ''}
+        </div>
+      </form>
+      ${customRowsHtml}
+      <details class="cp-json-box">
+        <summary>${esc(tr.cpJsonTitle)}</summary>
+        <textarea id="cpJsonInput" class="cp-json-ta" spellcheck="false" placeholder="${esc(tr.cpJsonPlaceholder)}">${esc(customEntries.length > 0 ? JSON.stringify(customMap, null, 2) : '')}</textarea>
+        <input id="cpJsonFile" type="file" accept=".json,application/json" class="sr-only" />
+        <div class="cp-actions">
+          <button type="button" id="btnCpLoadFile">${esc(tr.cpLoadFileBtn)}</button>
+          <button type="button" id="btnCpImportMerge" class="btn-primary">${esc(tr.cpImportMergeBtn)}</button>
+          <button type="button" id="btnCpImportReplace">${esc(tr.cpImportReplaceBtn)}</button>
+          <button type="button" id="btnCpExportJson">${esc(tr.cpExportJsonBtn)}</button>
+        </div>
+      </details>
     </div>
 
     <div class="card support-card">
@@ -1729,6 +1882,180 @@ function renderSettingsTab() {
       showToast(t().savedToast);
     } catch (err) {
       showToast(err?.message || 'Error');
+    }
+  });
+
+  const cpForm = panel.querySelector('#customPricingForm');
+  const cpModelEl = panel.querySelector('#cpModel');
+  const cpInputEl = panel.querySelector('#cpInput');
+  const cpCacheEl = panel.querySelector('#cpCache');
+  const cpOutputEl = panel.querySelector('#cpOutput');
+  const cpErrorEl = panel.querySelector('#cpError');
+  const setCpError = (msg, focusEl = null) => {
+    if (!cpErrorEl) return;
+    cpErrorEl.textContent = msg || '';
+    cpErrorEl.hidden = !msg;
+    if (focusEl && typeof focusEl.focus === 'function') focusEl.focus();
+  };
+
+  const prefillRatesForModel = (rawKey) => {
+    const key = String(rawKey || '').trim().toLowerCase();
+    if (!key) return;
+    const hit = customMap[key] || suggestionMap.get(key);
+    if (!hit) return;
+    if (cpInputEl && cpInputEl.value === '' && hit.input !== '' && hit.input !== undefined) cpInputEl.value = String(hit.input);
+    if (cpCacheEl && cpCacheEl.value === '' && hit.cache !== '' && hit.cache !== undefined) cpCacheEl.value = String(hit.cache);
+    if (cpOutputEl && cpOutputEl.value === '' && hit.output !== '' && hit.output !== undefined) cpOutputEl.value = String(hit.output);
+  };
+
+  cpModelEl?.addEventListener('change', () => prefillRatesForModel(cpModelEl.value));
+  [cpModelEl, cpInputEl, cpCacheEl, cpOutputEl].forEach((inp) => {
+    inp?.addEventListener('input', () => {
+      inp.removeAttribute('aria-invalid');
+      setCpError('');
+    });
+  });
+
+  cpForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const modelKey = String(cpModelEl?.value || '').trim().toLowerCase();
+    if (!modelKey || modelKey === '__proto__' || modelKey === 'constructor' || modelKey === 'prototype') {
+      cpModelEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidModel, cpModelEl);
+      return;
+    }
+    const inVal = Number(cpInputEl?.value);
+    const cacheVal = Number(cpCacheEl?.value);
+    const outVal = Number(cpOutputEl?.value);
+    const invalidRate = (v, raw) => raw === '' || !Number.isFinite(v) || v < 0 || v > 10000;
+    if (invalidRate(inVal, cpInputEl?.value)) {
+      cpInputEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidRate, cpInputEl);
+      return;
+    }
+    if (invalidRate(cacheVal, cpCacheEl?.value)) {
+      cpCacheEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidRate, cpCacheEl);
+      return;
+    }
+    if (invalidRate(outVal, cpOutputEl?.value)) {
+      cpOutputEl?.setAttribute('aria-invalid', 'true');
+      setCpError(tr.cpInvalidRate, cpOutputEl);
+      return;
+    }
+    try {
+      await applyCustomPricingUpdate({
+        mode: 'merge',
+        customPricing: { [modelKey]: { input: inVal, cache: cacheVal, output: outVal } },
+      });
+    } catch (err) {
+      setCpError(err?.message || 'Error');
+    }
+  });
+
+  panel.querySelectorAll('[data-cp-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.cpEdit;
+      const r = customMap[key];
+      if (!key || !r) return;
+      if (cpModelEl) cpModelEl.value = key;
+      if (cpInputEl) cpInputEl.value = String(r.input ?? 0);
+      if (cpCacheEl) cpCacheEl.value = String(r.cache ?? 0);
+      if (cpOutputEl) cpOutputEl.value = String(r.output ?? 0);
+      setCpError('');
+      cpInputEl?.focus();
+    });
+  });
+
+  panel.querySelectorAll('[data-cp-del]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.cpDel;
+      if (!key) return;
+      btn.disabled = true;
+      try {
+        await applyCustomPricingUpdate({ mode: 'delete', model: key });
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err?.message || 'Error');
+      }
+    });
+  });
+
+  panel.querySelector('#btnCpReset')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      await applyCustomPricingUpdate({ mode: 'reset' });
+    } catch (err) {
+      e.currentTarget.disabled = false;
+      showToast(err?.message || 'Error');
+    }
+  });
+
+  const cpJsonTa = panel.querySelector('#cpJsonInput');
+  const cpJsonFile = panel.querySelector('#cpJsonFile');
+  panel.querySelector('#btnCpLoadFile')?.addEventListener('click', () => cpJsonFile?.click());
+  cpJsonFile?.addEventListener('change', () => {
+    const file = cpJsonFile.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (cpJsonTa) cpJsonTa.value = String(reader.result || '');
+    };
+    reader.readAsText(file);
+  });
+
+  const runJsonImport = async (mode) => {
+    const rawText = String(cpJsonTa?.value || '').trim();
+    if (!rawText) {
+      setCpError(tr.cpInvalidJson, cpJsonTa);
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      setCpError(tr.cpInvalidJson, cpJsonTa);
+      return;
+    }
+    const targetObj = parsed && typeof parsed === 'object' && parsed.pricing && typeof parsed.pricing === 'object'
+      ? parsed.pricing
+      : parsed;
+    if (!targetObj || typeof targetObj !== 'object' || Array.isArray(targetObj) || Object.keys(targetObj).length === 0) {
+      setCpError(tr.cpInvalidJson, cpJsonTa);
+      return;
+    }
+    try {
+      setCpError('');
+      await applyCustomPricingUpdate({ mode, customPricing: targetObj });
+    } catch (err) {
+      setCpError(err?.message || tr.cpInvalidJson);
+    }
+  };
+
+  panel.querySelector('#btnCpImportMerge')?.addEventListener('click', () => void runJsonImport('merge'));
+  panel.querySelector('#btnCpImportReplace')?.addEventListener('click', () => void runJsonImport('replace'));
+  panel.querySelector('#btnCpExportJson')?.addEventListener('click', async () => {
+    const exportObj = customEntries.length > 0
+      ? customMap
+      : Object.fromEntries(catalogModels.slice(0, 20).map((m) => [m.model, { input: m.input, cache: m.cache, output: m.output }]));
+    const jsonText = JSON.stringify({ pricing: exportObj }, null, 2);
+    const filename = 'antigravity-pulse-pricing.json';
+    try {
+      if (window.sidecar?.saveExport) {
+        await window.sidecar.saveExport(filename, jsonText);
+        return;
+      }
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      await copyText(jsonText, tr.cpExportJsonBtn);
     }
   });
 }

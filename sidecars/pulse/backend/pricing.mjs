@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { PRICING_CATALOG_FILE } from './config.mjs';
+import { PRICING_CATALOG_FILE, normalizeCustomPricing } from './config.mjs';
 
 function emptyCatalogCache() {
   return {
@@ -56,8 +56,58 @@ export function loadPricingCatalog(catalogFile = '') {
   return catalogCache.data;
 }
 
-export function getPricingCatalogFingerprint(catalogFile = '') {
-  return loadPricingCatalog(catalogFile).fingerprint || 'builtin';
+export function computeCustomPricingFingerprint(customPricing = null) {
+  const norm = normalizeCustomPricing(customPricing);
+  const keys = Object.keys(norm).sort();
+  if (keys.length === 0) return '';
+  const canonical = keys.map((k) => `${k}:${norm[k].input}:${norm[k].cache}:${norm[k].output}`).join('|');
+  return createHash('sha1').update(canonical, 'utf8').digest('hex').slice(0, 10);
+}
+
+export function getPricingCatalogFingerprint(catalogFile = '', customPricing = null) {
+  const baseFp = loadPricingCatalog(catalogFile).fingerprint || 'builtin';
+  const customFp = computeCustomPricingFingerprint(customPricing);
+  return customFp ? `${baseFp}:${customFp}` : baseFp;
+}
+
+export function getEffectivePricingCatalog(customPricing = null, catalogFile = '') {
+  const catalog = loadPricingCatalog(catalogFile);
+  const overrides = normalizeCustomPricing(customPricing);
+  const models = [];
+  const seen = new Set();
+
+  for (const [key, val] of Object.entries(overrides)) {
+    seen.add(key);
+    const base = catalog.pricing[key] || null;
+    models.push({
+      model: key,
+      input: val.input,
+      cache: val.cache,
+      output: val.output,
+      family: base?.family || inferModelFamily(key),
+      source: 'custom',
+    });
+  }
+
+  for (const [key, val] of Object.entries(catalog.pricing || {})) {
+    if (seen.has(key)) continue;
+    const resolved = resolvePhasedRates(val, Date.now());
+    models.push({
+      model: key,
+      input: finiteOr(resolved?.input, 1.0),
+      cache: finiteOr(resolved?.cache ?? resolved?.cached, 0.1),
+      output: finiteOr(resolved?.output, 5.0),
+      family: val?.family || inferModelFamily(key),
+      source: 'catalog',
+    });
+  }
+
+  return {
+    catalog_version: catalog.catalogVersion,
+    fingerprint: getPricingCatalogFingerprint(catalogFile, overrides),
+    custom_pricing: overrides,
+    models,
+  };
 }
 
 export function resetPricingCacheForTest() {
@@ -141,25 +191,55 @@ function resolvePhasedRates(entry, atMs = Date.now()) {
   return entry;
 }
 
-export function lookupPricingEntry(modelIdOrLabel, atMs = Date.now()) {
-  const catalog = loadPricingCatalog();
-  const pricing = catalog.pricing;
-  const low = String(modelIdOrLabel || '').toLowerCase().trim();
-
-  if (!low || low === 'unknown') {
-    return { entry: pricing.default || { input: 1.0, cache: 0.1, output: 5.0 }, source: 'default_fallback' };
-  }
-
-  if (pricing[low]) {
-    return { entry: resolvePhasedRates(pricing[low], atMs), source: 'exact' };
-  }
-
-  // Strip thinking tier suffixes like -disabled / -thinking / parentheses
-  const normalized = low
+function normalizeLookupKey(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .trim()
     .replace(/\s*\((xhigh|high|medium|low|thinking|max|preview)\)\s*/gi, '-$1')
     .replace(/\s+/g, '-')
     .replace(/-disabled$/i, '')
     .replace(/-thinking$/i, '');
+}
+
+function matchCustomPricing(low, normalized, customPricing) {
+  if (!customPricing || typeof customPricing !== 'object') return null;
+  const overrides = normalizeCustomPricing(customPricing);
+  const keys = Object.keys(overrides);
+  if (keys.length === 0) return null;
+
+  if (low && low !== 'unknown') {
+    if (overrides[low]) return { entry: overrides[low], source: 'custom' };
+    if (normalized && overrides[normalized]) return { entry: overrides[normalized], source: 'custom' };
+    const keysDesc = keys.filter((k) => k !== 'default').sort((a, b) => b.length - a.length);
+    for (const key of keysDesc) {
+      if (low.includes(key) || normalized.includes(key)) {
+        return { entry: overrides[key], source: 'custom' };
+      }
+    }
+  }
+  return null;
+}
+
+export function lookupPricingEntry(modelIdOrLabel, atMs = Date.now(), customPricing = null) {
+  const catalog = loadPricingCatalog();
+  const pricing = catalog.pricing;
+  const low = String(modelIdOrLabel || '').toLowerCase().trim();
+  const normalized = normalizeLookupKey(low);
+  const overrides = customPricing ? normalizeCustomPricing(customPricing) : null;
+
+  if (!low || low === 'unknown') {
+    if (overrides?.default) {
+      return { entry: overrides.default, source: 'custom' };
+    }
+    return { entry: pricing.default || { input: 1.0, cache: 0.1, output: 5.0 }, source: 'default_fallback' };
+  }
+
+  const customHit = matchCustomPricing(low, normalized, overrides);
+  if (customHit) return customHit;
+
+  if (pricing[low]) {
+    return { entry: resolvePhasedRates(pricing[low], atMs), source: 'exact' };
+  }
 
   if (pricing[normalized]) {
     return { entry: resolvePhasedRates(pricing[normalized], atMs), source: 'exact' };
@@ -194,6 +274,10 @@ export function lookupPricingEntry(modelIdOrLabel, atMs = Date.now()) {
     return { entry: resolvePhasedRates(pricing['gemini-pro'], atMs), source: 'family_fallback' };
   }
 
+  if (overrides?.default) {
+    return { entry: overrides.default, source: 'custom' };
+  }
+
   return { entry: pricing.default || { input: 1.0, cache: 0.1, output: 5.0 }, source: 'default_fallback' };
 }
 
@@ -202,7 +286,7 @@ function finiteOr(value, fallback) {
   return value !== null && value !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-export function computeTokenCost(modelIdOrLabel, uncachedIn, cachedIn, outTok, atMs = Date.now()) {
+export function computeTokenCost(modelIdOrLabel, uncachedIn, cachedIn, outTok, atMs = Date.now(), customPricing = null) {
   const safeUncached = Math.max(0, Number(uncachedIn) || 0);
   const safeCached = Math.max(0, Number(cachedIn) || 0);
   const safeOut = Math.max(0, Number(outTok) || 0);
@@ -215,10 +299,11 @@ export function computeTokenCost(modelIdOrLabel, uncachedIn, cachedIn, outTok, a
       totalCost: 0,
       cacheSaved: 0,
       costSource: 'none',
+      rates: { input: 0, cache: 0, output: 0 },
     };
   }
 
-  const { entry, source } = lookupPricingEntry(modelIdOrLabel, atMs);
+  const { entry, source } = lookupPricingEntry(modelIdOrLabel, atMs, customPricing);
   const inputRate = finiteOr(entry?.input, 1.0);
   const cacheRate = finiteOr(entry?.cache ?? entry?.cached, 0.1);
   const outputRate = finiteOr(entry?.output, 5.0);
@@ -236,5 +321,6 @@ export function computeTokenCost(modelIdOrLabel, uncachedIn, cachedIn, outTok, a
     totalCost,
     cacheSaved,
     costSource: source,
+    rates: { input: inputRate, cache: cacheRate, output: outputRate },
   };
 }

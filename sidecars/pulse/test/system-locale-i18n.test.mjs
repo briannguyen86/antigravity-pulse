@@ -12,6 +12,7 @@ import {
   getRuntimePaths,
   normalizeLanguage,
   normalizeSettings,
+  readPluginVersion,
 } from '../backend/config.mjs';
 import { buildDigestFromReports } from '../backend/digest.mjs';
 import { exportSessionCsv, exportSessionMarkdown } from '../backend/exporter.mjs';
@@ -226,8 +227,9 @@ test('Multi-currency presets, formatting, CSV/MD exports, and v1.1.0 Marketplace
   assert.match(csvEur, /1\.8400/);
 
   const vsix = buildVsixPackage();
-  assert.equal(vsix.version, '1.1.0');
-  assert.match(vsix.outPath, /antigravity-pulse-ide-1\.1\.0\.vsix$/);
+  const expectedVer = readPluginVersion();
+  assert.equal(vsix.version, expectedVer);
+  assert.ok(vsix.outPath.endsWith(`antigravity-pulse-ide-${expectedVer}.vsix`));
   const vsixBuf = readFileSync(vsix.outPath);
   let pos = 0;
   let manifestXml = '';

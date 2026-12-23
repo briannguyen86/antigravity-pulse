@@ -173,6 +173,46 @@ export function sanitizeHttpsUrl(raw, fallback = '') {
   }
 }
 
+const MAX_CUSTOM_PRICING_MODELS = 200;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function normalizeRateValue(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > 10000) return null;
+  return Math.round(n * 1_000_000) / 1_000_000;
+}
+
+export function normalizeCustomPricing(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const source =
+    input.pricing && typeof input.pricing === 'object' && !Array.isArray(input.pricing)
+      ? input.pricing
+      : input;
+  const out = {};
+  let count = 0;
+  for (const [rawKey, val] of Object.entries(source)) {
+    if (count >= MAX_CUSTOM_PRICING_MODELS) break;
+    const key = String(rawKey || '').trim().toLowerCase().slice(0, 120);
+    if (!key || FORBIDDEN_KEYS.has(key)) continue;
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const inputRate = normalizeRateValue(val.input ?? val.input_per_1m ?? val.inputRate);
+    const cacheRate = normalizeRateValue(val.cache ?? val.cacheRead ?? val.cached ?? val.cache_per_1m ?? val.cacheRate);
+    const outputRate = normalizeRateValue(val.output ?? val.output_per_1m ?? val.outputRate);
+    if (inputRate === null && cacheRate === null && outputRate === null) continue;
+    const effInput = inputRate ?? 0;
+    const effCache = cacheRate ?? (inputRate !== null ? Math.round(effInput * 0.1 * 1_000_000) / 1_000_000 : 0);
+    const effOutput = outputRate ?? 0;
+    out[key] = {
+      input: effInput,
+      cache: effCache,
+      output: effOutput,
+    };
+    count += 1;
+  }
+  return out;
+}
+
 export const DEFAULT_SETTINGS = Object.freeze({
   language: 'en',
   currency: 'USD', // 'USD' | 'BOTH' | 'LOCAL' | 'VND'
@@ -189,6 +229,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   monthlyBudgetUsd: 0,
   budgetWarnPct: 80,
   proactiveAlerts: true,
+  customPricing: Object.freeze({}),
 });
 
 export function maskEmail(email) {
@@ -342,6 +383,7 @@ export function normalizeSettings(input = {}, systemOptions = undefined) {
     ? Math.round(rawWarnPct)
     : DEFAULT_SETTINGS.budgetWarnPct;
   const proactiveAlerts = src.proactiveAlerts !== false;
+  const customPricing = normalizeCustomPricing(src.customPricing);
 
   return {
     language,
@@ -359,6 +401,7 @@ export function normalizeSettings(input = {}, systemOptions = undefined) {
     monthlyBudgetUsd,
     budgetWarnPct,
     proactiveAlerts,
+    customPricing,
   };
 }
 

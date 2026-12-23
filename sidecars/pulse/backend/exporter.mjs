@@ -41,9 +41,18 @@ export function exportSessionCsv(report, settings = {}) {
     'CacheSavedUSD',
     'CumulativeCostUSD',
     'Tools',
+    'SessionId',
+    'PriceSource',
+    'InputRatePer1M',
+    'CacheRatePer1M',
+    'OutputRatePer1M',
+    'InputCostUSD',
+    'CacheCostUSD',
+    'OutputCostUSD',
   ];
 
   const rows = [headers.join(',')];
+  const sessionId = String(report?.session_id || '');
   for (const s of report?.steps || []) {
     const tsIso = s.timestamp ? new Date(s.timestamp * 1000).toISOString() : '';
     const tools = (s.tool_details || []).map((t) => t.name).join('; ');
@@ -75,10 +84,88 @@ export function exportSessionCsv(report, settings = {}) {
       Number(s.cache_saved || 0).toFixed(6),
       Number(s.cum_cost || 0).toFixed(6),
       tools,
+      sessionId,
+      s.cost_source || '',
+      s.input_rate ?? '',
+      s.cache_rate ?? '',
+      s.output_rate ?? '',
+      Number(s.input_cost || 0).toFixed(6),
+      Number(s.cache_cost || 0).toFixed(6),
+      Number(s.output_cost || 0).toFixed(6),
     ].map(csvEscape);
     rows.push(line.join(','));
   }
   // UTF-8 BOM for clean Vietnamese display in Excel
+  return `\uFEFF${rows.join('\r\n')}`;
+}
+
+export function exportSessionModelsCsv(report, settings = {}) {
+  const rate = Number(report?.usd_to_vnd || settings?.usdToVnd || 25500);
+  const localCode = String(settings?.localCurrency || '').toUpperCase();
+  const extraLocal = Boolean(localCode && localCode !== 'VND' && CURRENCY_PRESETS[localCode]);
+  const preset = extraLocal ? CURRENCY_PRESETS[localCode] : null;
+  const fxRate = extraLocal
+    ? (Number(settings?.fxRate) > 0 ? Number(settings.fxRate) : preset.defaultRate)
+    : rate;
+  const headers = [
+    'SessionId',
+    'ModelId',
+    'ModelLabel',
+    'Family',
+    'Steps',
+    'UncachedInputTokens',
+    'CachedTokens',
+    'TotalInputTokens',
+    'OutputTokens',
+    'PriceSource',
+    'InputRatePer1M',
+    'CacheRatePer1M',
+    'OutputRatePer1M',
+    'InputCostUSD',
+    'CacheCostUSD',
+    'OutputCostUSD',
+    'TotalCostUSD',
+    'TotalCostVND',
+    ...(extraLocal ? [`TotalCost${localCode}`] : []),
+    'CacheSavedUSD',
+    'AvgTokensPerSec',
+  ];
+
+  const rows = [headers.join(',')];
+  const sessionId = String(report?.session_id || '');
+  for (const m of report?.models || []) {
+    const costNum = Number(m.cost || 0);
+    const uncachedIn = m.uncached_input_tokens !== undefined
+      ? Number(m.uncached_input_tokens || 0)
+      : Math.max(0, Number(m.input_tokens || 0) - Number(m.cached_tokens || 0));
+    const localCol = extraLocal
+      ? [preset.decimals === 0 ? Math.round(costNum * fxRate) : (costNum * fxRate).toFixed(4)]
+      : [];
+    const line = [
+      sessionId,
+      m.model || '',
+      m.label || m.model || '',
+      m.family || '',
+      m.steps || 0,
+      uncachedIn,
+      m.cached_tokens || 0,
+      m.input_tokens || 0,
+      m.output_tokens || 0,
+      m.cost_source || '',
+      m.input_rate ?? '',
+      m.cache_rate ?? '',
+      m.output_rate ?? '',
+      Number(m.input_cost || 0).toFixed(6),
+      Number(m.cache_cost || 0).toFixed(6),
+      Number(m.output_cost || 0).toFixed(6),
+      costNum.toFixed(6),
+      Math.round(costNum * rate),
+      ...localCol,
+      Number(m.cache_saved || 0).toFixed(6),
+      m.avg_tok_per_sec ?? '',
+    ].map(csvEscape);
+    rows.push(line.join(','));
+  }
   return `\uFEFF${rows.join('\r\n')}`;
 }
 
@@ -116,11 +203,14 @@ export function exportSessionMarkdown(report, lang, currency, localCurrency, fxR
   }
 
   lines.push('', `## ${L.modelsHeading}`, '');
-  lines.push(`| Model | Steps | Input | Cache | Output | Cost (USD) | Avg tok/s |`);
-  lines.push(`| :--- | ---: | ---: | ---: | ---: | ---: | ---: |`);
+  lines.push(`| Model ID | Steps | New In | Cache | Output | Cost (USD) | Source | Avg tok/s |`);
+  lines.push(`| :--- | ---: | ---: | ---: | ---: | ---: | :--- | ---: |`);
   for (const m of report?.models || []) {
+    const uncachedIn = m.uncached_input_tokens !== undefined
+      ? Number(m.uncached_input_tokens || 0)
+      : Math.max(0, Number(m.input_tokens || 0) - Number(m.cached_tokens || 0));
     lines.push(
-      `| ${m.label || m.model} | ${m.steps} | ${m.input_tokens} | ${m.cached_tokens} | ${m.output_tokens} | $${Number(m.cost || 0).toFixed(4)} | ${m.avg_tok_per_sec ?? '-'} |`
+      `| \`${m.model || m.label}\` | ${m.steps} | ${uncachedIn} | ${m.cached_tokens} | ${m.output_tokens} | $${Number(m.cost || 0).toFixed(4)} | ${m.cost_source || '-'} | ${m.avg_tok_per_sec ?? '-'} |`
     );
   }
 

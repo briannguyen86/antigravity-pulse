@@ -1065,6 +1065,7 @@ th[aria-sort="descending"] .sort-ind::after {
 }
 
 .field select,
+.field input[type="text"],
 .field input[type="number"],
 .field input[type="url"] {
   padding: 7px 10px;
@@ -1073,6 +1074,97 @@ th[aria-sort="descending"] .sort-ind::after {
   background-color: var(--select-bg);
   color: var(--select-fg);
   font: inherit;
+}
+
+.field input:user-invalid,
+.field textarea:user-invalid {
+  border-color: var(--rose);
+}
+
+.cp-card {
+  margin-top: 10px;
+}
+
+.cp-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.cp-rate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container shell (max-width: 360px) {
+  .cp-rate-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.cp-json-box {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.cp-json-box > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  list-style-position: inside;
+}
+
+.cp-json-ta {
+  width: 100%;
+  min-height: 92px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--fg);
+  font: 500 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.cp-err {
+  font-size: 11.5px;
+  color: var(--rose);
+  margin: 0;
+}
+
+.cp-row-actions {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.cp-row-actions button {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.model-id-sub {
+  display: block;
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--dim);
+  font-weight: 500;
+  margin-top: 2px;
 }
 
 .support-card {

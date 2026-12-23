@@ -45,6 +45,7 @@ for (const getRoute of [
   '/api/budget',
   '/api/history',
   '/api/settings',
+  '/api/pricing',
   '/api/export',
   '/api/handoff',
   '/api/audit',
@@ -63,6 +64,7 @@ for (const getRoute of [
 
 for (const postRoute of [
   '/api/settings',
+  '/api/pricing',
   '/api/quota/select',
   '/api/audit/toggle-plugin',
   '/api/audit/toggle-mcp',

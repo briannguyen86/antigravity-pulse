@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { UUID_RE, getRuntimePaths, loadJson, writeJsonAtomicSync } from './config.mjs';
+import { UUID_RE, getRuntimePaths, loadJson, loadSettings, writeJsonAtomicSync } from './config.mjs';
 import { computeTokenCost, getPricingCatalogFingerprint, resolveModelMeta } from './pricing.mjs';
 import {
   classifyBrainSource,
@@ -28,7 +28,7 @@ function toLocalDateKey(tsSec) {
   return `${y}-${m}-${day}`;
 }
 
-function summarizeTranscriptEntry(sessionId, transcriptInfo, paths, dynamicModelMap) {
+function summarizeTranscriptEntry(sessionId, transcriptInfo, paths, dynamicModelMap, customPricing = null) {
   const stamp = `${transcriptInfo.mtimeMs}:${transcriptInfo.size}`;
   const parsed = parseTranscriptFile(transcriptInfo.path, sessionId, stamp);
   if (!parsed) return null;
@@ -72,7 +72,8 @@ function summarizeTranscriptEntry(sessionId, transcriptInfo, paths, dynamicModel
       st.uncached_input_tokens,
       st.cached_tokens,
       st.output_tokens,
-      st.created_at_ms
+      st.created_at_ms,
+      customPricing
     );
 
     uncachedIn += st.uncached_input_tokens;
@@ -167,7 +168,10 @@ function discoverAllTranscripts(paths) {
 export async function syncHistoryIndex(options = {}) {
   const paths = options.paths || getRuntimePaths();
   const dynamicModelMap = options.dynamicModelMap || null;
-  const pricingFp = getPricingCatalogFingerprint();
+  const customPricing = options.customPricing !== undefined
+    ? options.customPricing
+    : loadSettings(paths).customPricing;
+  const pricingFp = getPricingCatalogFingerprint('', customPricing);
 
   if (!memoryIndex || memoryIndex.dataDir !== paths.dataDir) {
     const disk = loadJson(paths.historyIndexFile, null);
@@ -207,7 +211,7 @@ export async function syncHistoryIndex(options = {}) {
     const prev = memoryIndex.entries[sessionId];
     const pricingStale = !prev || prev.pricing_fingerprint !== pricingFp;
     if (!prev || prev.stamp !== stamp || pricingStale) {
-      const summary = summarizeTranscriptEntry(sessionId, info, paths, dynamicModelMap);
+      const summary = summarizeTranscriptEntry(sessionId, info, paths, dynamicModelMap, customPricing);
       if (summary) {
         summary.pricing_fingerprint = pricingFp;
         memoryIndex.entries[sessionId] = summary;

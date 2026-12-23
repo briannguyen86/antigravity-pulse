@@ -17,11 +17,11 @@
 Copy or clone this repository into `~/.gemini/config/plugins/antigravity-pulse`, enable **Antigravity Pulse** under **Customizations → Installed**, then open `+` in the right pane (`AUX_PANE`) → **Antigravity Pulse**.
 
 ### 2. Antigravity IDE / VS Code (`.vsix`)
-Download the prebuilt zero-dependency `.vsix` from **[GitHub Releases](https://github.com/briannguyen86/antigravity-pulse/releases/latest)** (or directly: [`antigravity-pulse-ide-1.1.0.vsix`](https://github.com/briannguyen86/antigravity-pulse/raw/main/dist/antigravity-pulse-ide-1.1.0.vsix)):
-- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose the downloaded `antigravity-pulse-ide-1.1.0.vsix`
+Download the prebuilt zero-dependency `.vsix` from **[GitHub Releases](https://github.com/briannguyen86/antigravity-pulse/releases/latest)** (or directly: [`antigravity-pulse-ide-1.2.0.vsix`](https://github.com/briannguyen86/antigravity-pulse/raw/main/dist/antigravity-pulse-ide-1.2.0.vsix)):
+- **GUI**: Extensions (`Ctrl+Shift+X`) → `...` → **Install from VSIX...** → choose the downloaded `antigravity-pulse-ide-1.2.0.vsix`
 - **CLI**:
   ```bash
-  antigravity-ide --install-extension antigravity-pulse-ide-1.1.0.vsix
+  antigravity-ide --install-extension antigravity-pulse-ide-1.2.0.vsix
   ```
 
 ### 3. Standalone Web Dashboard
@@ -37,6 +37,7 @@ node sidecars/pulse/scripts/pulse-cli.mjs budget --lang en
 ```
 
 ## Key Features
+- **Custom Model Pricing & Billing Reconciliation (`Settings` + `CSV Model`)**: Override per-1M rates separately for **Uncached Input**, **Cache Read**, and **Output** by `ModelId` via UI form or JSON import/export (ideal for third-party/proxy APIs), and export per-step or per-model CSVs with exact `ModelId`, applied rates, and split costs even when switching models mid-session.
 - **Auto Locale & Multi-Currency**: Automatically detects OS/IDE/Browser language (`en`, `vi`, `zh`, `ja`, `ko`, `es`) and defaults to clean `USD` globally (`USD + VND` in Vietnam), with built-in conversion for **`EUR (€)`**, **`GBP (£)`**, **`JPY (¥)`**, **`KRW (₩)`**, **`CNY (CN¥)`**, and **`VND (₫)`**.
 - **Quota Burn-Rate Forecast & Budgets**: Tracks EMA quota burn-rate (`%/h`), estimates depletion time before reset with model-switch tips, monitors daily/monthly USD budgets, and fires proactive alerts in the Web UI, CLI Digest (`⚠`), and IDE Status Bar.
 - **1-Click Config Shortcuts & Plugin/MCP Toggles**: Open `config.json`, `mcp_config.json`, `skills/`, or `GEMINI.md` directly in the IDE editor or OS Explorer, and toggle Plugins/MCP servers safely from the **Optimize** tab.
@@ -74,7 +75,7 @@ Plugin giám sát và phân tích hiệu suất **Google Antigravity** thuần *
   - **Điểm tối ưu phiên (0–100)** đánh giá 5 yếu tố: độ phình ngữ cảnh (38%), tỷ lệ trúng cache & token nạp mới (22%), chi phí biên so với trung bình (15%), độ sâu số bước (13%), và cảnh báo mất cache (12%).
   - **Xu hướng chi phí (Cost Trend)** dùng hồi quy tuyến tính (`slope/bước`), hệ số biến động (`CV%`) và so sánh nửa sau vs nửa đầu.
   - **Biểu đồ cột chồng 3 màu + đường tăng trưởng ngữ cảnh (SVG)** có tooltip tương tác và click nhảy thẳng tới hóa đơn từng bước.
-  - Bóc tách chi phí **Đa tiền tệ (`USD` + `EUR`, `GBP`, `JPY`, `KRW`, `CNY`, `VND`)** tự động theo ngôn ngữ hệ thống, thống kê theo `Từng bước`, `Lượt hỏi`, `Model & Tool`, xuất báo cáo **CSV (UTF-8 BOM)** và **Markdown**.
+  - Bóc tách chi phí **Đa tiền tệ (`USD` + `EUR`, `GBP`, `JPY`, `KRW`, `CNY`, `VND`)** tự động theo ngôn ngữ hệ thống, hỗ trợ **Nhập / Import JSON Bảng giá riêng theo mã model** (tách riêng đơn giá `Input mới`, `Đọc Cache`, `Output`), thống kê theo `Từng bước`, `Lượt hỏi`, `Model & Tool`, xuất báo cáo **CSV từng bước**, **CSV theo Model (đối chiếu hóa đơn API)** và **Markdown**.
 
 - **Giai đoạn 2 — Thống kê Lịch sử Đa phiên & Web Độc lập (`Lịch sử`)**
   - Quét tăng dần (incremental) toàn bộ phiên trong `brain/`, lưu chỉ mục gọn nhẹ tại `~/.gemini/antigravity/sidecar_data/antigravity-pulse/history-index.json`.
@@ -107,7 +108,7 @@ antigravity-pulse/
 ├── pricing-catalog.json
 ├── assets/logo.svg
 ├── dist/
-│   └── antigravity-pulse-ide-1.1.0.vsix # Gói cài trực tiếp vào Antigravity IDE
+│   └── antigravity-pulse-ide-1.2.0.vsix # Gói cài trực tiếp vào Antigravity IDE
 ├── skills/
 │   ├── token-saver/SKILL.md             # Module 5: Skill /token-saver on-demand
 │   └── pulse-lean-workflow/SKILL.md     # Workflow digest: chỉ đọc khối ngắn

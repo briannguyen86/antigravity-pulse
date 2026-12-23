@@ -560,7 +560,7 @@ async function handleWebviewMessage(webview, msg, context) {
         reply({ ok: false, status: 404, bodyText: JSON.stringify({ error: 'not-found' }) });
         return;
       }
-      if (parsedUrl.pathname === '/api/session' || parsedUrl.pathname === '/api/settings' || parsedUrl.pathname === '/api/quota/select') {
+      if (parsedUrl.pathname === '/api/session' || parsedUrl.pathname === '/api/settings' || parsedUrl.pathname === '/api/pricing' || parsedUrl.pathname === '/api/quota/select') {
         void updateStatusBar(context);
       }
       if (result.rawBody !== undefined) {
@@ -613,7 +613,11 @@ async function handleWebviewMessage(webview, msg, context) {
       const defaultUri = vscode.Uri.file(path.join(os.homedir(), 'Downloads', filename));
       const target = await vscode.window.showSaveDialog({
         defaultUri,
-        filters: filename.endsWith('.csv') ? { CSV: ['csv'] } : { Markdown: ['md'] },
+        filters: filename.endsWith('.csv')
+          ? { CSV: ['csv'] }
+          : filename.endsWith('.json')
+            ? { JSON: ['json'] }
+            : { Markdown: ['md'] },
       });
       if (target) {
         await vscode.workspace.fs.writeFile(target, Buffer.from(String(msg.text || ''), 'utf8'));

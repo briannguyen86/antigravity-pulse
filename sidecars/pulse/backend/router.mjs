@@ -5,15 +5,17 @@ import {
   WEB_DIR,
   getRuntimePaths,
   loadSettings,
+  normalizeCustomPricing,
   normalizeLanguage,
   readPluginMeta,
   readPluginVersion,
   saveSettings,
 } from './config.mjs';
 import { buildDigestFromReports, buildTopSteps } from './digest.mjs';
-import { exportSessionCsv, exportSessionMarkdown } from './exporter.mjs';
+import { exportSessionCsv, exportSessionMarkdown, exportSessionModelsCsv } from './exporter.mjs';
 import { buildSmartHandoff } from './handoff-builder.mjs';
 import { buildHistoryReport, syncHistoryIndex } from './history-scanner.mjs';
+import { getEffectivePricingCatalog } from './pricing.mjs';
 import {
   buildDynamicModelMap,
   checkIdentity,
@@ -126,7 +128,7 @@ async function findLatestSessionId(settings, paths, hubOpts = {}, forceRefresh =
 
   // 2) Disk history fallback: in IDE mode, prefer antigravity-ide sessions before desktop/cli.
   if (!resolvedId) {
-    const hist = await buildHistoryReport({ range: 'all', usdToVnd: settings.usdToVnd, paths });
+    const hist = await buildHistoryReport({ range: 'all', usdToVnd: settings.usdToVnd, paths, customPricing: settings.customPricing });
     const recent = hist.recent_sessions || [];
     const picked = mode === 'ide-webview'
       ? (recent.find((s) => s.source === 'IDE') || recent[0])
@@ -172,7 +174,11 @@ function badRequest(error) {
 async function buildLiveEnrichedQuota(liveState, settings, paths, language) {
   const baseQuota = buildQuotaReport(liveState);
   const dynamicModelMap = liveState?.userStatus ? buildDynamicModelMap(liveState.userStatus) : null;
-  const idx = await syncHistoryIndex({ paths, dynamicModelMap }).catch(() => ({ entries: {} }));
+  const idx = await syncHistoryIndex({
+    paths,
+    dynamicModelMap,
+    customPricing: settings.customPricing,
+  }).catch(() => ({ entries: {} }));
   return enrichQuotaReportWithForecastAndBudget(baseQuota, {
     paths,
     settings,
@@ -231,6 +237,31 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
     return { status: 200, body: saveSettings(data, paths) };
   }
 
+  if (pathname === '/api/pricing' && method === 'GET') {
+    const settings = loadSettings(paths);
+    return { status: 200, body: getEffectivePricingCatalog(settings.customPricing) };
+  }
+
+  if (pathname === '/api/pricing' && method === 'POST') {
+    const current = loadSettings(paths);
+    const op = String(data.mode || 'replace').toLowerCase();
+    let nextCustom;
+    if (op === 'reset') {
+      nextCustom = {};
+    } else if (op === 'merge') {
+      const incoming = normalizeCustomPricing(data.customPricing ?? data.pricing ?? data);
+      nextCustom = { ...(current.customPricing || {}), ...incoming };
+    } else if (op === 'delete') {
+      const targetKey = String(data.model || '').trim().toLowerCase();
+      nextCustom = { ...(current.customPricing || {}) };
+      if (targetKey) delete nextCustom[targetKey];
+    } else {
+      nextCustom = normalizeCustomPricing(data.customPricing ?? data.pricing ?? {});
+    }
+    const saved = saveSettings({ customPricing: nextCustom }, paths);
+    return { status: 200, body: getEffectivePricingCatalog(saved.customPricing) };
+  }
+
   if (pathname === '/api/quota' && method === 'GET') {
     const settings = loadSettings(paths);
     const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
@@ -242,7 +273,7 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
   if (pathname === '/api/budget' && method === 'GET') {
     const settings = loadSettings(paths);
     const language = data.lang ? normalizeLanguage(data.lang, settings.language) : settings.language;
-    const idx = await syncHistoryIndex({ paths }).catch(() => ({ entries: {} }));
+    const idx = await syncHistoryIndex({ paths, customPricing: settings.customPricing }).catch(() => ({ entries: {} }));
     const budget = computeBudgetStatus(idx?.entries || {}, settings);
     const alerts = buildProactiveAlerts({ pools: [], budget, language });
     return { status: 200, body: { budget, alerts } };
@@ -281,6 +312,7 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
       usdToVnd: settings.usdToVnd,
       paths,
       dynamicModelMap,
+      customPricing: settings.customPricing,
     });
     return { status: 200, body: report };
   }
@@ -303,6 +335,17 @@ export async function handleApiRoute(pathname, method, data = {}, context = {}) 
     if (report.error) return { status: 404, body: report };
 
     const shortId = conversationId.slice(0, 8);
+    if (format === 'models-csv' || format === 'models') {
+      return {
+        status: 200,
+        contentType: 'text/csv; charset=utf-8',
+        headers: {
+          'Content-Disposition': `attachment; filename="pulse-${shortId}-models.csv"`,
+          'Cache-Control': 'no-store',
+        },
+        rawBody: exportSessionModelsCsv(report, settings),
+      };
+    }
     if (format === 'json') {
       return {
         status: 200,
